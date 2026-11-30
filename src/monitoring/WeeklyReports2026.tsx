@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, Download, ExternalLink } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
-import { postAction } from '@/services/monitoring-api'
+import { ApiError, postAction } from '@/services/monitoring-api'
 import { prepareSubmission, saveSubmission, type SubmissionAttempt } from './submission'
 import { activationDate, currentReportingWeek, finalDeadline, finalDeadlineLabel, jakartaTimestamp, reportIsOpen, reportingPeriods } from './monitoring-schedule'
 import { WeeklyVisitEditor, type WeeklyVisit } from './WeeklyVisits2026'
@@ -97,7 +97,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [uploadingItem, setUploadingItem] = useState('')
-  const [uploadMessage, setUploadMessage] = useState('')
+  const [uploadNotice, setUploadNotice] = useState<{ itemId: string; text: string; failed: boolean } | null>(null)
   const inFlight = useRef(false)
   const attempt = useRef<SubmissionAttempt | null>(null)
   const campusTeams = useMemo(
@@ -133,7 +133,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
     setNextPlan(report?.nextPlan || '')
     setApprovalUrl(report?.umkmApprovalUrl || '')
     setReviewNote('')
-    setUploadMessage('')
+    setUploadNotice(null)
     attempt.current = null
   }, [chosenTeam?.id, week, period.tasks, report])
 
@@ -143,7 +143,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
     inFlight.current = true
     setBusy(true)
     setUploadingItem(id)
-    setUploadMessage('')
+    setUploadNotice(null)
     try {
       const session = readStoredSession()
       if (!session) throw new Error('Sesi login berakhir. Silakan masuk kembali.')
@@ -154,9 +154,17 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
       const url = safeUrl(typeof response.url === 'string' ? response.url : '')
       if (!url) throw new Error('Penyimpanan foto belum dikonfirmasi.')
       patchItem(id, { evidenceUrl: url })
-      setUploadMessage('Foto tersimpan. Simpan draft atau kirim laporan untuk mencatat tautan pada checklist.')
+      setUploadNotice({
+        itemId: id, failed: false,
+        text: 'Foto tersimpan. Simpan draft atau kirim laporan untuk mencatat tautannya.',
+      })
     } catch (error) {
-      setUploadMessage(error instanceof Error ? error.message : 'Foto belum tersimpan. Coba lagi atau masukkan tautan bukti.')
+      const serviceUnavailable = error instanceof ApiError &&
+        (/^Unknown action:\s*uploadWeeklyPhoto$/i.test(error.message.trim()) || error.code === 'PHOTO_FAILED')
+      setUploadNotice({
+        itemId: id, failed: true,
+        text: serviceUnavailable ? 'Unggah langsung belum tersedia.' : error instanceof Error ? error.message : 'Foto belum tersimpan.',
+      })
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -245,7 +253,10 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
             <div className="weekly-task" key={task.id}>
               <div className="weekly-task-title"><CheckCircle2 size={18} /><strong>{task.label}</strong></div>
               <label>Status<select value={item.status} disabled={!editable || busy} onChange={(event) => patchItem(item.id, { status: event.target.value as WeeklyItem['status'] })}><option value="todo">Belum Dikerjakan</option><option value="doing">Proses</option><option value="done">Selesai</option></select></label>
-              <label>Tautan bukti<input type="url" value={item.evidenceUrl} disabled={!editable || busy} onChange={(event) => patchItem(item.id, { evidenceUrl: event.target.value })} placeholder="https://..." /></label>
+              <label>Tautan bukti<input type="url" value={item.evidenceUrl} disabled={!editable || busy} onChange={(event) => {
+                patchItem(item.id, { evidenceUrl: event.target.value })
+                if (uploadNotice?.itemId === item.id) setUploadNotice(null)
+              }} placeholder="https://..." /></label>
               <label>Catatan singkat (opsional)<input value={item.note} maxLength={500} disabled={!editable || busy} onChange={(event) => patchItem(item.id, { note: event.target.value })} /></label>
               <div className="weekly-task-foot">
                 {editable && Date.now() < finalDeadline && <label className="weekly-photo-input">{uploadingItem === item.id ? 'Mengunggah foto...' : 'Unggah foto bukti'}
@@ -258,11 +269,18 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
                 {safeUrl(item.evidenceUrl) && <a href={safeUrl(item.evidenceUrl)} target="_blank" rel="noopener noreferrer">Lihat bukti <ExternalLink size={13} /></a>}
                 {item.updatedAt && <small>Diperbarui {jakartaTimestamp(item.updatedAt)} WIB</small>}
               </div>
+              {uploadNotice?.itemId === item.id && (
+                <div className="weekly-task-foot">
+                  <p className={uploadNotice.failed ? 'weekly-note' : 'form-message'} role={uploadNotice.failed ? 'alert' : 'status'}>
+                    {uploadNotice.text}
+                    {uploadNotice.failed && ' Unggah foto ke Google Drive, beri panitia akses baca, lalu tempel URL di kolom Tautan bukti pada checklist ini.'}
+                  </p>
+                </div>
+              )}
             </div>
           )
         })}
       </div>
-      {uploadMessage && <p className="form-message" role="status">{uploadMessage}</p>}
       <div className="weekly-text-fields"><label>Kendala utama<textarea value={obstacles} maxLength={1000} disabled={!editable || busy} onChange={(event) => setObstacles(event.target.value)} /></label><label>Rencana tindak lanjut<textarea value={nextPlan} maxLength={1000} disabled={!editable || busy} onChange={(event) => setNextPlan(event.target.value)} /></label></div>
       {week === 3 && <div className="weekly-final"><h3>Berkas akhir challenge</h3><p className="muted">Tautan berikut otomatis masuk ke menu Output setelah tersimpan. PDF dan persetujuan UMKM diperiksa panitia.</p>{([['marketing', 'Digital Marketing Strategy PDF (minimal 3 halaman)'], ['catalog', 'Best Catalog Product PDF (3-10 halaman)'], ['business', 'Best Innovative Business Idea PDF (3-5 halaman)']] as const).map(([key, label]) => <label key={key}>{label}<input type="url" value={outputs[key]} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, [key]: event.target.value }))} placeholder="https://drive.google.com/..." /></label>)}{[0, 1, 2].map((index) => <label key={index}>Konten publikasi {index + 1}<input type="url" value={outputs.contentLinks[index] || ''} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, contentLinks: current.contentLinks.map((url, position) => position === index ? event.target.value : url) }))} placeholder="https://instagram.com/..." /></label>)}<label>Bukti persetujuan / serah terima UMKM<input type="url" value={approvalUrl} disabled={!editable || busy} onChange={(event) => setApprovalUrl(event.target.value)} placeholder="https://drive.google.com/..." /></label><p className="muted">Kesiapan challenge: {challengeReady(report) ? 'Siap dan terverifikasi' : 'Belum lengkap atau belum terverifikasi'}</p></div>}
       {editable && <div className="weekly-actions"><button className="monitoring-button" disabled={busy} onClick={() => { void save('draft') }}>Simpan draft</button><button className="monitoring-button primary" disabled={busy || Date.now() >= finalDeadline} onClick={() => { void save('submit') }}>Kirim laporan</button></div>}
