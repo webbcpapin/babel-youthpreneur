@@ -3,7 +3,7 @@ import { CheckCircle2, Download, ExternalLink } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
 import { postAction } from '@/services/monitoring-api'
 import { prepareSubmission, saveSubmission, type SubmissionAttempt } from './submission'
-import { activationDate, finalDeadline, finalDeadlineLabel, jakartaTimestamp, reportIsOpen, reportingPeriods } from './monitoring-schedule'
+import { activationDate, currentReportingWeek, finalDeadline, finalDeadlineLabel, jakartaTimestamp, reportIsOpen, reportingPeriods } from './monitoring-schedule'
 import { WeeklyVisitEditor, type WeeklyVisit } from './WeeklyVisits2026'
 import { encodeWeeklyPhoto } from './weekly-photo'
 
@@ -87,8 +87,8 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
   const [campusFilter, setCampusFilter] = useState('')
   const [umkmFilter, setUmkmFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [week, setWeek] = useState(1)
-  const [items, setItems] = useState<WeeklyItem[]>(blankItems(1))
+  const [week, setWeek] = useState(currentReportingWeek)
+  const [items, setItems] = useState<WeeklyItem[]>(() => blankItems(week))
   const [outputs, setOutputs] = useState<FinalOutputs>(emptyOutputs)
   const [obstacles, setObstacles] = useState('')
   const [nextPlan, setNextPlan] = useState('')
@@ -116,7 +116,8 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
   const isStudent = profile.role === 'mahasiswa'
   const reportOpen = reportIsOpen(week)
   const editable = isStudent && reportOpen && stateOf(report) !== 'verified'
-  const plannedVisit = visits.find((visit) => visit.teamId === chosenTeam?.id && visit.week === week)
+  const teamVisits = visits.filter((visit) => visit.teamId === chosenTeam?.id)
+  const plannedVisit = teamVisits.find((visit) => visit.week === week)
 
   function changeCampus(campus: string) {
     setCampusFilter(campus)
@@ -232,7 +233,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
       <div className="weekly-period-heading"><h3>Minggu {week}: {period.focus}</h3><span className={`status-pill ${stateOf(report)}`}>{statusText[stateOf(report)]}</span></div>
       {report?.reviewNote && <p className="weekly-note">Catatan review: {report.reviewNote}</p>}
       {report?.umkmNote && <p className="weekly-note">Catatan UMKM: {report.umkmNote}</p>}
-      {isStudent && <WeeklyVisitEditor key={`${chosenTeam.id}:${week}`} teamId={chosenTeam.id} week={week} visit={plannedVisit} onSave={onVisit} />}
+      {isStudent && <WeeklyVisitEditor key={`${chosenTeam.id}:${week}`} teamId={chosenTeam.id} week={week} visits={teamVisits} onSave={onVisit} />}
       {!isStudent && plannedVisit?.plannedVisitAt && <p>Rencana kunjungan: {jakartaTimestamp(plannedVisit.plannedVisitAt + ':00+07:00')} WIB</p>}
       {isStudent && !reportOpen && <p className="weekly-note">Checklist dibuka pada periode {period.dates}.</p>}
       {isStudent && week === 1 && <p className="muted">Pekerjaan sejak pelatihan 18 November 2026 dapat dimasukkan ke laporan Minggu 1.</p>}

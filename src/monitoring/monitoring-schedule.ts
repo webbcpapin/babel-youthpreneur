@@ -13,6 +13,13 @@ export function reportIsOpen(week: number, now = Date.now()) {
   return !!period && now >= Date.parse(`${period.starts}T00:00:00+07:00`)
 }
 
+export function currentReportingWeek(now = Date.now()) {
+  return reportingPeriods.reduce<number>(
+    (week, period) => reportIsOpen(period.week, now) ? period.week : week,
+    1,
+  )
+}
+
 export function jakartaDate(value = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(value)
 }

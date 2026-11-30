@@ -52,6 +52,15 @@ function storedSession(value) {
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, entry) => values.set(key, entry), removeItem: (key) => values.delete(key) }
 }
 
+test('the report opens on the current week at the WIB boundary', () => {
+  const { currentReportingWeek } = loadTs('monitoring/monitoring-schedule.ts')
+  const weekAt = (value) => currentReportingWeek(Date.parse(value))
+  assert.equal(weekAt('2026-11-25T12:00:00+07:00'), 1)
+  assert.equal(weekAt('2026-11-29T23:59:59+07:00'), 1)
+  assert.equal(weekAt('2026-11-30T00:00:00+07:00'), 2)
+  assert.equal(weekAt('2026-12-05T00:00:00+07:00'), 3)
+})
+
 test('browser session rejects malformed and expired values', () => {
   const auth = loadTs('auth/session-storage.ts', { sessionStorage: storedSession() })
   for (const value of [null, {}, { token: 't', expiresAt: 'nonsense' }, { token: 't', expiresAt: new Date(0).toISOString() }, { token: 42, expiresAt: '2099-01-01' }]) {
