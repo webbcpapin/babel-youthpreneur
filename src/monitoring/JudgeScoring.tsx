@@ -1,7 +1,8 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { Check, ClipboardCheck, ExternalLink, UserPlus } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, ClipboardCheck, ExternalLink, RefreshCw, UserPlus } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
 import { postAction } from '@/services/monitoring-api'
+import { buildJudgeStandings } from './judge-standings'
 import './JudgeScoring.css'
 
 const common = [
@@ -35,6 +36,7 @@ function validLink(value?: string) {
 }
 
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+const refreshTime = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', timeStyle: 'medium' })
 
 export default function JudgeScoring({ role, teams, scores, outputs, onSave }: {
   role: string; teams: Team[]; scores: Score[]; outputs: Work[]; onSave: (score: Score) => void
@@ -150,6 +152,47 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [category, setCategory] = useState(judgeChallenges[0].id)
+  const [liveScores, setLiveScores] = useState<Score[] | null>(null)
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState(false)
+  const refreshNow = useRef<() => void>(() => {})
+  const standings = buildJudgeStandings(teams, liveScores ?? scores, category)
+
+  useEffect(() => {
+    let active = true
+    let inFlight = false
+    async function refresh() {
+      const token = readStoredSession()?.token
+      if (!active || !token || inFlight || document.hidden) return
+      inFlight = true
+      setRefreshing(true)
+      try {
+        const result = await postAction('getData', { session_token: token })
+        if (result.judgeScoringReady !== true || !Array.isArray(result.scores)) throw new Error('Rekap belum tersedia')
+        if (!active) return
+        setLiveScores(result.scores as Score[])
+        setLastRefresh(new Date())
+        setRefreshError(false)
+      } catch {
+        if (active) setRefreshError(true)
+      } finally {
+        inFlight = false
+        if (active) setRefreshing(false)
+      }
+    }
+    const trigger = () => { void refresh() }
+    refreshNow.current = trigger
+    trigger()
+    const timer = window.setInterval(trigger, 5000)
+    document.addEventListener('visibilitychange', trigger)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', trigger)
+    }
+  }, [])
 
   async function provision(event: FormEvent) {
     event.preventDefault()
@@ -168,6 +211,31 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
 
   return (
     <div className="judge-scoring content-grid">
+      <section className="panel judge-recap">
+        <div className="judge-recap-heading">
+          <div>
+            <h3>Klasemen Sementara</h3>
+            <p className="muted">{lastRefresh ? `Diperbarui ${refreshTime.format(lastRefresh)} WIB` : 'Menunggu pembaruan pertama'}</p>
+          </div>
+          <button type="button" className="monitoring-button icon" title="Perbarui klasemen" aria-label="Perbarui klasemen" disabled={refreshing}
+            onClick={() => refreshNow.current()}><RefreshCw size={18} aria-hidden="true" /></button>
+        </div>
+        {refreshError && <p role="status">Sinkronisasi gagal. Nilai terakhir tetap ditampilkan.</p>}
+        <div className="judge-choices" role="group" aria-label="Kategori klasemen">
+          {judgeChallenges.map((item) => <button key={item.id} type="button" className={item.id === category ? 'monitoring-button primary' : 'monitoring-button'}
+            aria-pressed={item.id === category} onClick={() => setCategory(item.id)}>{item.label}</button>)}
+        </div>
+        <div className="judge-recap-table">
+          <table>
+            <thead><tr><th scope="col">Peringkat</th><th scope="col">Tim</th><th scope="col">Total skor</th><th scope="col">Juri menilai</th></tr></thead>
+            <tbody>{standings.map((row) => (
+              <tr key={row.id}><td>{row.rank ?? '–'}</td><th scope="row">{row.name}</th>
+                <td>{row.count ? <strong>{numberFormat.format(row.score)}</strong> : 'Belum dinilai'}</td><td>{row.count}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="muted">Urutan berdasarkan akumulasi skor berbobot. Pastikan jumlah juri yang menilai lengkap sebelum menetapkan hasil akhir.</p>
+      </section>
       <form className="panel judge-form" onSubmit={(event) => { void provision(event) }}>
         <h3>Siapkan Akun Juri</h3>
         <div className="judge-admin-fields">
@@ -177,18 +245,6 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
         <button type="submit" className="monitoring-button primary judge-save" disabled={busy}><UserPlus size={20} aria-hidden="true" />{busy ? 'Menyiapkan...' : 'Aktifkan Akun Juri'}</button>
         <p role="status">{notice}</p>
       </form>
-      <section className="panel judge-recap">
-        <h3>Rekap Penilaian</h3>
-        <table>
-          <thead><tr><th scope="col">Tim</th>{judgeChallenges.map(({ id, label }) => <th key={id} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{teams.map((team) => (
-            <tr key={team.id}><th scope="row">{team.name}</th>{judgeChallenges.map(({ id }) => {
-              const entries = scores.filter((score) => score.teamId === team.id && score.category === id)
-              return <td key={id}>{entries.length ? <><strong>{numberFormat.format(entries.reduce((total, item) => total + item.score, 0))}</strong><small>{entries.length} juri</small></> : 'Belum dinilai'}</td>
-            })}</tr>
-          ))}</tbody>
-        </table>
-      </section>
     </div>
   )
 }

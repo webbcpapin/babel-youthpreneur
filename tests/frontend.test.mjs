@@ -59,6 +59,17 @@ function storedSession(value) {
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, entry) => values.set(key, entry), removeItem: (key) => values.delete(key) }
 }
 
+test('jury standings order weighted totals by category, keep ties, and leave unscored teams unranked', () => {
+  const { buildJudgeStandings } = loadTs('monitoring/judge-standings.ts')
+  const teams = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }]
+  const ballot = (id, teamId, score, category = 'digital') => ({ id, teamId, score, category, criteria: [80, 80, 80, 80] })
+  const ballots = [ballot('1', 'a', 87.4), ballot('2', 'a', 80.3), ballot('3', 'b', 84.5), ballot('4', 'b', 83.2), ballot('5', 'c', 95), ballot('6', 'd', 100, 'catalog')]
+  const result = (category, entries = ballots) => Array.from(buildJudgeStandings(teams, entries, category), (r) => [r.id, r.rank, r.score, r.count])
+  assert.deepEqual(result('digital', [...ballots, ballots[0], ballot('invalid', 'd', Infinity)]), [['a', 1, 167.7, 2], ['b', 1, 167.7, 2], ['c', 3, 95, 1], ['d', null, 0, 0]])
+  assert.deepEqual(result('catalog')[0], ['d', 1, 100, 1])
+  assert.deepEqual(result('digital', [ballot('1', 'a', 90), ...ballots.slice(1)])[0], ['a', 1, 170.3, 2])
+})
+
 test('the report opens on the current week at the WIB boundary', () => {
   const { currentReportingWeek } = loadTs('monitoring/monitoring-schedule.ts')
   const weekAt = (value) => currentReportingWeek(Date.parse(value))

@@ -50,10 +50,11 @@
 .judge-total { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
 .judge-total strong { font-size: 1.5rem; }
 .judge-form p[role='status']:empty { display: none; }
-.judge-recap { overflow-x: auto; }
-.judge-recap table { border-collapse: collapse; width: 100%; margin-top: 12px; min-width: 490px; }
+.judge-recap-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.judge-recap-heading p { margin: 4px 0 12px; }
+.judge-recap-table { overflow-x: auto; }
+.judge-recap table { border-collapse: collapse; width: 100%; margin-top: 12px; min-width: 420px; font-variant-numeric: tabular-nums; }
 .judge-recap th, .judge-recap td { border-bottom: 1px solid #dce3ee; padding: 9px 6px; text-align: left; vertical-align: top; }
-.judge-recap small { display: block; color: #475569; }
 
 @media (max-width: 620px) {
   .judge-choices, .judge-admin-fields { grid-template-columns: 1fr; }
