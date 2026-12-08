@@ -2,13 +2,17 @@ import Navigation from '../sections/Navigation'
 import Footer from '../sections/Footer'
 import { Link } from 'react-router'
 import { getTeamPhoto } from '../lib/team-photos'
+import { finalDeadlineDay, finalDeadlineLabel } from '../monitoring/monitoring-schedule'
 import './Home2026.css'
 
 const agenda = [
   ['5 November', 'Technical Meeting', 'Pairing 10 tim mahasiswa dengan 10 UMKM binaan.'],
   ['18 November', 'Pelatihan', 'Pembekalan di Kanwil DJPb Bangka Belitung, pukul 07.30–16.00 WIB.'],
-  ['9 Desember', 'Batas pengumpulan', 'Laporan strategi digital, katalog, dan analisis ide bisnis.'],
-  ['15 Desember', 'Final Showcase', 'Presentasi hasil pendampingan dan penilaian akhir.'],
+  ['8 Desember', 'Kolaborasi UMKM dan mahasiswa', 'Pendampingan dan penyempurnaan hasil bersama UMKM.'],
+  ['9 Desember', 'Monitoring dan evaluasi panitia', 'Peninjauan perkembangan pendampingan.'],
+  ['10–13 Desember', 'Finalisasi karya', 'Penyempurnaan hasil pendampingan dan karya challenge.'],
+  [finalDeadlineDay, 'Batas pengumpulan challenge', 'Strategi digital, katalog produk, dan analisis ide bisnis. Jam resmi menyusul.'],
+  ['17 Desember', 'Penilaian, Final Showcase, dan Closing', 'Presentasi hasil pendampingan dan penilaian akhir.'],
 ]
 const speakers = [
   { name: 'Yang Finalia', role: 'Owner Tanahwari', topic: 'Entrepreneurship', photo: 'finalia' },
@@ -61,7 +65,7 @@ export default function HomePage() {
         </div>
       </div>
     </section>
-    <section className="home26-section" id="challenge"><div className="home26-inner"><p className="home26-kicker">Hasil pendampingan</p><h2>Tiga challenge, satu tujuan nyata</h2><div className="home26-columns"><div><h3>Digital Marketing Strategy</h3><p>Analisis kanal digital, optimalisasi Instagram Business, WhatsApp Business, dan marketplace; minimal tiga konten promosi.</p></div><div><h3>Best Catalog Product</h3><p>Katalog produk UMKM dalam PDF siap cetak, sepanjang 3–10 halaman.</p></div><div><h3>Best Innovative Business Idea</h3><p>Analisis masalah, potensi, dan rekomendasi ide bisnis yang realistis dalam PDF 3–5 halaman.</p></div></div><p className="home26-note">Batas pengumpulan dan konfirmasi kepada panitia: 9 Desember 2026.</p></div></section>
+    <section className="home26-section" id="challenge"><div className="home26-inner"><p className="home26-kicker">Hasil pendampingan</p><h2>Tiga challenge, satu tujuan nyata</h2><div className="home26-columns"><div><h3>Digital Marketing Strategy</h3><p>Analisis kanal digital, optimalisasi Instagram Business, WhatsApp Business, dan marketplace; minimal tiga konten promosi.</p></div><div><h3>Best Catalog Product</h3><p>Katalog produk UMKM dalam PDF siap cetak, sepanjang 3–10 halaman.</p></div><div><h3>Best Innovative Business Idea</h3><p>Analisis masalah, potensi, dan rekomendasi ide bisnis yang realistis dalam PDF 3–5 halaman.</p></div></div><p className="home26-note">Batas pengumpulan: Senin, {finalDeadlineLabel}. Jam resmi menyusul.</p></div></section>
     <section className="home26-archive" id="kegiatan-2025"><div className="home26-inner home26-archive-inner"><div><p className="home26-kicker">Jejak program</p><h2>Babel Youthpreneur 2025</h2><p>Telusuri kegiatan, narasumber, UMKM mitra, hasil karya, evaluasi, dan dokumentasi edisi sebelumnya.</p><Link to="/kegiatan-2025">Lihat kegiatan 2025</Link></div><img src="/images/doc-opening-1.jpg" alt="Pembukaan Babel Youthpreneur 2025" loading="lazy" /></div></section>
   </main><Footer /></div>
 }

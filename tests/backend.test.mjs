@@ -26,6 +26,7 @@ function backend() {
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: (text) => ({ text, setMimeType() { return JSON.parse(this.text) } }) },
   })
   vm.runInContext(source, context)
+  const deadlineReached = context.isPastFinalDeadline_
   context.ensureSheet_ = () => {}
   context.isPastFinalDeadline_ = () => false
   context.readObjects_ = (sheet) => tables[sheet?.name] ?? []
@@ -39,7 +40,7 @@ function backend() {
   context.hashToken_ = (token) => token === 'token' ? 'hash-token' : createHash('sha256').update(token).digest('hex')
   context.bootstrap_ = () => { bootstrapCalls++; throw new Error('Unexpected bootstrap') }
   context.verifyGoogleIdToken_ = () => ({ ok: true, email: 'student@example.test' })
-  return { context, tables, bootstrapCalls: () => bootstrapCalls }
+  return { context, tables, deadlineReached, bootstrapCalls: () => bootstrapCalls }
 }
 
 const weeklyItems = (week = 1, complete = false) => {
@@ -304,9 +305,17 @@ test('UMKM cannot approve another pairing and approval resets after changed evid
 
 test('deadline blocks late submission but permits draft', () => {
   const b = asStudent(backend())
-  b.context.isPastFinalDeadline_ = () => true
+  b.context.isPastFinalDeadline_ = () => b.deadlineReached(Date.parse('2026-12-15T00:00:00+07:00'))
   assert.throws(() => b.context.submitWeeklyReport_(report), { code: 'DEADLINE_PASSED' })
   assert.equal(b.context.submitWeeklyReport_({ ...report, mode: 'draft' }).row.status, 'draft')
+})
+
+test('weekly-report submissions still succeed on the new final date in WIB', () => {
+  const b = asStudent(backend())
+  b.context.isPastFinalDeadline_ = () => b.deadlineReached(Date.parse('2026-12-14T23:59:59.999+07:00'))
+  assert.equal(b.context.submitWeeklyReport_(report).row.status, 'submitted')
+  const health = b.context.handleRequest_({ parameter: { action: 'test' } }, 'GET')
+  assert.equal(health.weeklyReportsCloseAt, '2026-12-14T17:00:00.000Z')
 })
 test('output retries are idempotent too', () => {
   const b = backend()

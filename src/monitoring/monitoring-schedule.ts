@@ -1,11 +1,13 @@
 export const activationDate = '25 November 2026'
-export const finalDeadline = Date.parse('2026-12-10T00:00:00+07:00')
-export const finalDeadlineLabel = '9 Desember 2026, 23.59 WIB'
+export const finalDeadlineDay = '14 Desember'
+export const finalDeadlineLabel = `${finalDeadlineDay} 2026`
+// Keep the confirmed date open in WIB until the committee confirms a specific hour.
+export const finalDeadline = Date.parse('2026-12-15T00:00:00+07:00')
 
 export const reportingPeriods = [
   { week: 1, dates: '26–29 November 2026', starts: '2026-11-26' },
   { week: 2, dates: '30 November–4 Desember 2026', starts: '2026-11-30' },
-  { week: 3, dates: '5–9 Desember 2026', starts: '2026-12-05' },
+  { week: 3, dates: `5–${finalDeadlineLabel}`, starts: '2026-12-05' },
 ] as const
 
 export function reportIsOpen(week: number, now = Date.now()) {

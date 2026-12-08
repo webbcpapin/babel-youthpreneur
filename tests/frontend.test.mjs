@@ -29,7 +29,8 @@ test('Course AI toolkit offers 15 distinct copy-ready prompts in four stages', (
   assert.equal(new Set(prompts.map((prompt) => prompt.title)).size, 15)
   assert.ok(prompts.every((prompt) => prompt.outcome && prompt.body.length > 150))
   assert.match(prompts[0].body, /Nama tim: \[isi\]/)
-  assert.match(prompts[13].body, /9 Desember 2026 pukul 23\.59 WIB/)
+  assert.match(prompts[13].body, /14 Desember 2026/)
+  assert.doesNotMatch(prompts[13].body, /23\.59/)
 
   const Icon = () => null
   const toolkit = loadTs('monitoring/AiToolkit.tsx', {}, {
@@ -45,6 +46,12 @@ test('Course AI toolkit offers 15 distinct copy-ready prompts in four stages', (
   assert.match(markup, /<footer class="ai-toolkit-credit">\u00a9 2026 @agung3956<\/footer>/)
   assert.equal((markup.match(/aria-label="Salin prompt /g) ?? []).length, 4)
   assert.match(markup, /Salin prompt 04: Action Plan/)
+})
+
+test('weekly reporting stays open throughout 14 December WIB', () => {
+  const schedule = loadTs('monitoring/monitoring-schedule.ts')
+  assert.equal(schedule.reportingPeriods[2].dates, '5–14 Desember 2026')
+  assert.equal(schedule.finalDeadline, Date.parse('2026-12-15T00:00:00+07:00'))
 })
 
 function storedSession(value) {

@@ -219,7 +219,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
 
   return <div className="content-grid weekly-workspace">
     <section className="panel">
-      <div className="panel-title"><div><h3>Laporan Pendampingan 2026</h3><p className="muted">Batas final {finalDeadlineLabel}</p></div>
+      <div className="panel-title"><div><h3>Laporan Pendampingan 2026</h3><p className="muted">Batas pengiriman {finalDeadlineLabel}. Jam resmi menyusul.</p><p className="muted">Laporan monitoring opsional dan bukan dasar penilaian challenge.</p></div>
         {['admin', 'dosen'].includes(profile.role) && <button className="monitoring-button" onClick={() => downloadCsv(exportRows)}><Download size={16} /> CSV</button>}
       </div>
       {['admin', 'dosen'].includes(profile.role) && <div className="weekly-filters">

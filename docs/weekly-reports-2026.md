@@ -12,7 +12,9 @@ Progres per minggu = `round(70 * item selesai dengan tautan bukti / jumlah item 
 
 Mahasiswa yang telah ditetapkan tim dapat menyimpan draft dan mengirim laporan timnya sendiri. Dosen dapat meminta revisi laporan kampusnya. Akun UMKM dapat menyetujui atau meminta perbaikan laporan usahanya; jika belum ada akun, mahasiswa mengisi tautan bukti persetujuan/serah terima untuk diperiksa panitia. Admin memverifikasi laporan lengkap. Viewer hanya membaca. Semua keputusan diperiksa lagi oleh backend memakai sesi dan penugasan, bukan hanya tombol di browser.
 
-Deadline pengiriman final: 9 Desember 2026 pukul 23.59 WIB. Draft tetap dapat disimpan sesudahnya, tetapi pengiriman ditolak backend. Perubahan setelah persetujuan UMKM membatalkan persetujuan tersebut. Laporan terverifikasi terkunci.
+Tanggal terakhir pengiriman laporan: Senin, 14 Desember 2026. Jam resmi menunggu konfirmasi panitia; aplikasi sementara menerima pengiriman sepanjang tanggal tersebut (WIB). Draft tetap dapat disimpan sesudahnya, tetapi pengiriman ditolak backend. Perubahan setelah persetujuan UMKM membatalkan persetujuan tersebut. Laporan terverifikasi terkunci.
+
+Perubahan tenggat tidak memerlukan migrasi Sheet. Setelah membuat versi baru pada deployment Apps Script yang sama, panggil `?action=test` dan periksa `weeklyReportsCloseAt` bernilai `2026-12-14T17:00:00.000Z` (15 Desember, 00.00 WIB).
 
 ## Verifikasi dan rilis
 

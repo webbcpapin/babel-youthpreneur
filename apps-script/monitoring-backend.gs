@@ -54,9 +54,9 @@ const FINAL_OUTPUT_TYPES = {
   catalog: 'Best Catalog Product',
   business: 'Best Innovative Business Idea',
 };
-const FINAL_DEADLINE_2026 = Date.parse('2026-12-09T23:59:59+07:00');
+const FINAL_DEADLINE_2026 = Date.parse('2026-12-15T00:00:00+07:00');
 
-function isPastFinalDeadline_() { return Date.now() > FINAL_DEADLINE_2026; }
+function isPastFinalDeadline_(now = Date.now()) { return now >= FINAL_DEADLINE_2026; }
 
 function doGet(e) {
   return handleRequest_(e, 'GET');
@@ -236,7 +236,7 @@ function handleRequest_(e, method) {
     if (!action && method === 'POST') return json_(submitKurasi_(payload));
     if (!action && method === 'GET') return json_({ ok: true, service: 'Babel Youthpreneur Google Backend', modules: ['kurasi', 'monitoring'], time: now_() });
 
-    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_() });
+    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString() });
     if (action === 'getRegistrationOptions' && method === 'GET') return json_(getRegistrationOptions_());
     if (action !== 'test' && method !== 'POST') return json_({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Gunakan POST untuk tindakan ini.' });
     if (action === 'submitKurasi') return json_(submitKurasi_(payload));
@@ -728,7 +728,7 @@ function submitWeeklyReport_(payload) {
   if (!WEEKLY_PLAN_2026[week]) throw apiError_('INVALID_WEEK', 'Pilih periode laporan 1, 2, atau 3.');
   const mode = String(payload.mode || '');
   if (!['draft', 'submit'].includes(mode)) throw apiError_('INVALID_STATUS', 'Pilih simpan draft atau kirim laporan.');
-  if (mode === 'submit' && isPastFinalDeadline_()) throw apiError_('DEADLINE_PASSED', 'Batas pengumpulan 9 Desember 2026 pukul 23.59 WIB sudah lewat.');
+  if (mode === 'submit' && isPastFinalDeadline_()) throw apiError_('DEADLINE_PASSED', 'Batas pengiriman laporan 14 Desember 2026 sudah lewat.');
   const requestId = String(payload.request_id || '').trim();
   if (!requestId || requestId.length > 128) throw apiError_('REQUEST_ID_REQUIRED', 'ID pengiriman tidak valid.');
   const obstacles = String(payload.obstacles || '').trim();

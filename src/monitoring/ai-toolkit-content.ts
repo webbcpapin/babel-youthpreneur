@@ -1,4 +1,4 @@
-import { reportingPeriods } from './monitoring-schedule'
+import { finalDeadlineLabel, reportingPeriods } from './monitoring-schedule'
 
 type ToolkitPrompt = { title: string; outcome: string; body: string }
 type ToolkitPhase = { title: string; dates: string; prompts: ToolkitPrompt[] }
@@ -64,7 +64,7 @@ Hasil akhir: Satu hero product, tiga persona pelanggan, dan positioning produk.`
       {
         title: 'Action Plan & Laporan Minggu 1',
         outcome: 'Rencana kerja challenge dan draf isian Minggu 1.',
-        body: `Gunakan hasil analisis sebelumnya. Susun rencana pendampingan hingga 9 Desember 2026 untuk Digital Marketing Strategy, Best Catalog Product, dan Best Innovative Business Idea. Sesuaikan dengan kondisi, kebutuhan, waktu, dan kemampuan UMKM.
+        body: `Gunakan hasil analisis sebelumnya. Susun rencana pendampingan hingga ${finalDeadlineLabel} untuk Digital Marketing Strategy, Best Catalog Product, dan Best Innovative Business Idea. Sesuaikan dengan kondisi, kebutuhan, waktu, dan kemampuan UMKM.
 
 Bantu susun laporan Minggu 1 berdasarkan lima checklist:
 1. Profil dan keunggulan produk UMKM.
@@ -257,7 +257,7 @@ C. Kualitas: kesesuaian dengan kebutuhan UMKM, akurasi, konsistensi antar dokume
 
 Beri status SIAP, PERLU PERBAIKAN, atau BELUM TERSEDIA untuk setiap berkas. Susun daftar koreksi prioritas, draf laporan Minggu 3, dan checklist pengumpulan akhir. Jangan menyatakan tautan dapat diakses jika belum diperiksa.
 
-Batas pengumpulan: 9 Desember 2026 pukul 23.59 WIB.`,
+Batas pengumpulan: ${finalDeadlineLabel}. Ikuti konfirmasi panitia untuk jam penutupan.`,
       },
     ],
   },

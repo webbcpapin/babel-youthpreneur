@@ -420,7 +420,7 @@ function LearningCenter({ profile, modules, setData }: { profile: Profile; modul
         <div>
           <p className="eyebrow">Learning Center</p>
           <h2>Pembekalan 18 November 2026</h2>
-          <p>Materi narasumber yang sudah diterima panitia. Batas pengumpulan karya challenge: 9 Desember 2026.</p>
+          <p>Materi narasumber yang sudah diterima panitia. Batas pengumpulan karya challenge: {finalDeadlineLabel}.</p>
         </div>
         <GraduationCap size={96} color="#0f766e" />
       </section>
@@ -528,7 +528,7 @@ function OutputTracker({ profile, teams: visibleTeams, outputs: activeOutputs, s
         <section className="panel">
           <div className="panel-title">
             <h3>Upload Output</h3>
-            <span className="muted">Batas pengumpulan 9 Desember 2026</span>
+            <span className="muted">Batas pengumpulan {finalDeadlineLabel}</span>
           </div>
           <div className="form-grid" inert={isSubmitting}>
             <label>Tim <select value={selectedTeamId} onChange={(event) => setTeamId(event.target.value)}><option value="">Pilih tim</option>{visibleTeams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}</select></label>
