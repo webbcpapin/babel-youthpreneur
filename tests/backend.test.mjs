@@ -19,7 +19,7 @@ function backend() {
   const context = vm.createContext({
     console,
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => '' }) },
-    SpreadsheetApp: { openById: () => ({ getSheetByName: (name) => ({ name }) }) },
+    SpreadsheetApp: { openById: () => ({ getSheetByName: (name) => ({ name }) }), flush() {} },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (locked) return false; locked = true; return true }, releaseLock: () => { locked = false } }) },
     Utilities: { getUuid: randomUUID },
     CacheService: { getScriptCache: () => ({ get: (key) => cache.get(key), put: (key, value) => cache.set(key, value) }) },
@@ -317,6 +317,43 @@ test('weekly-report submissions still succeed on the new final date in WIB', () 
   const health = b.context.handleRequest_({ parameter: { action: 'test' } }, 'GET')
   assert.equal(health.weeklyReportsCloseAt, '2026-12-14T17:00:00.000Z')
 })
+test('jury scores are weighted server-side, isolated, and upserted by judge, team and challenge', () => {
+  const b = backend()
+  b.tables.AppUsers[0].role = 'juri'
+  const payload = { session_token: 'token', team_id: 'byp26-t1', category: 'digital', criteria_json: '[70,80,90,100]', score: 1, judge_email: 'spoof@example.test' }
+  const first = b.context.submitScore_(payload)
+  assert.equal(first.row.score, 86)
+  assert.equal(b.tables.ChallengeScores[0].judge_email, 'student@example.test')
+  const second = b.context.submitScore_({ ...payload, criteria_json: '[100,100,100,100]' })
+  assert.equal(second.row.id, first.row.id)
+  assert.equal(second.row.score, 100)
+  assert.equal(b.tables.ChallengeScores.length, 1)
+  assert.throws(() => b.context.submitScore_({ ...payload, criteria_json: '[0,80,90,100]' }), { code: 'INVALID_SCORE' })
+  assert.throws(() => b.context.submitScore_({ ...payload, team_id: 't1' }), { code: 'INVALID_TEAM' })
+  b.tables.ChallengeScores.push({ ...b.tables.ChallengeScores[0], id: 'other', judge_email: 'other@example.test' })
+  assert.equal(b.context.getData_({ session_token: 'token' }).scores.length, 1)
+  assert.throws(() => b.context.exportCsv_({ session_token: 'token', sheet: 'ChallengeScores' }), { code: 'FORBIDDEN' })
+  b.tables.AppUsers[0].role = 'admin'
+  assert.equal(b.context.getData_({ session_token: 'token' }).scores.length, 2)
+  assert.equal(b.context.submitScore_(payload).ok, false)
+  b.tables.AppUsers[0].role = 'mahasiswa'
+  assert.equal(b.context.getData_({ session_token: 'token' }).scores.length, 0)
+})
+
+test('panitia can preactivate a judge without registration but cannot overwrite participants', () => {
+  const b = backend()
+  const payload = { session_token: 'token', email: 'judge@gmail.com', name: 'Judge' }
+  assert.throws(() => b.context.provisionJudge_(payload), { code: 'FORBIDDEN' })
+  b.tables.AppUsers[0].role = 'admin_panitia'
+  assert.throws(() => b.context.provisionJudge_({ ...payload, email: 'student@example.test' }), { code: 'ACCOUNT_CONFLICT' })
+  assert.equal(b.context.provisionJudge_(payload).ok, true)
+  assert.equal(b.context.provisionJudge_(payload).ok, true)
+  assert.equal(b.tables.AppUsers.length, 2)
+  assert.equal(b.tables.Registrations?.length ?? 0, 0)
+  b.context.verifyGoogleIdToken_ = () => ({ ok: true, email: 'judge@gmail.com' })
+  assert.equal(b.context.loginWithGoogle_({ id_token: 'test-provider-token' }).profile.role, 'juri')
+})
+
 test('output retries are idempotent too', () => {
   const b = backend()
   const payload = { session_token: 'token', team_id: 't1', type: 'Catalog', title: 'Catalog', request_id: 'output-1' }

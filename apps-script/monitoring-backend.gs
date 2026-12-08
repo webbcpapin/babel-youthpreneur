@@ -37,7 +37,7 @@ const SCHEMAS = {
   [SHEETS.weeklyReports]: ['id', 'team_id', 'week', 'activity', 'progress', 'obstacles', 'next_plan', 'drive_link', 'publication_link', 'validation', 'submitted_by', 'submitted_at', 'request_id', 'program_year', 'report_status', 'items_json', 'final_outputs_json', 'umkm_approval_url', 'umkm_approved', 'umkm_note', 'review_note', 'reviewed_by', 'reviewed_at', 'updated_at', 'revision', 'request_hash'],
   [SHEETS.weeklyReportHistory]: ['id', 'report_id', 'team_id', 'week', 'action', 'actor_email', 'status', 'snapshot_json', 'created_at', 'request_id', 'request_hash'],
   [SHEETS.outputs]: ['id', 'team_id', 'type', 'title', 'status', 'link_status', 'drive_link', 'publication_link', 'umkm_feedback', 'submitted_by', 'submitted_at', 'request_id', 'source_report_id'],
-  [SHEETS.challengeScores]: ['id', 'team_id', 'category', 'score', 'note', 'judge_email', 'submitted_at'],
+  [SHEETS.challengeScores]: ['id', 'team_id', 'category', 'score', 'note', 'judge_email', 'submitted_at', 'criteria_json'],
   [SHEETS.registrations]: ['id', 'email', 'name', 'requested_role', 'institution', 'whatsapp', 'note', 'data_consent', 'status', 'admin_note', 'submitted_at', 'requested_team_id', 'requested_umkm_id', 'requested_campus_id'],
   [SHEETS.sessions]: ['id', 'user_id', 'token_hash', 'expires_at', 'revoked_at', 'created_at'],
   [SHEETS.notifications]: ['id', 'user_email', 'title', 'message', 'is_read', 'created_at'],
@@ -236,7 +236,7 @@ function handleRequest_(e, method) {
     if (!action && method === 'POST') return json_(submitKurasi_(payload));
     if (!action && method === 'GET') return json_({ ok: true, service: 'Babel Youthpreneur Google Backend', modules: ['kurasi', 'monitoring'], time: now_() });
 
-    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString() });
+    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), judgeScoringReady: true });
     if (action === 'getRegistrationOptions' && method === 'GET') return json_(getRegistrationOptions_());
     if (action !== 'test' && method !== 'POST') return json_({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Gunakan POST untuk tindakan ini.' });
     if (action === 'submitKurasi') return json_(submitKurasi_(payload));
@@ -253,7 +253,8 @@ function handleRequest_(e, method) {
     if (action === 'submitWeeklyReport') return json_(submitWeeklyReport_(payload));
     if (action === 'reviewWeeklyReport') return json_(reviewWeeklyReport_(payload));
     if (action === 'submitOutput') return json_(submitOutput_(payload));
-    if (action === 'submitScore') return json_(submitScore_(payload));
+    if (action === 'saveJudgeScore') return json_(submitScore_(payload));
+    if (action === 'provisionJudge') return json_(provisionJudge_(payload));
     if (action === 'submitAttendance') return json_(submitAttendance_(payload));
     if (action === 'exportCsv') return json_(exportCsv_(payload));
 
@@ -308,6 +309,7 @@ function getData_(payload) {
   return {
     ok: true,
     mode: 'google',
+    judgeScoringReady: isAdminRole_(profile.role) || profile.role === 'juri',
     profile: profile,
     teams: teams.map((team) => {
       const campus = campuses.find((item) => item.id === team.campus_id) || {};
@@ -342,12 +344,10 @@ function getData_(payload) {
       linkStatus: row.link_status || 'perlu dicek',
       umkmFeedback: row.umkm_feedback || '',
     })),
-    scores: readObjects_(ss.getSheetByName(SHEETS.challengeScores)).filter((row) => teamIds.includes(row.team_id)).map((row) => ({
-      teamId: row.team_id,
-      category: row.category || '',
-      score: Number(row.score || 0),
-      note: row.note || '',
-    })),
+    scores: isAdminRole_(profile.role) || profile.role === 'juri'
+      ? readObjects_(ss.getSheetByName(SHEETS.challengeScores))
+        .filter((row) => teamIds.includes(row.team_id) && Array.isArray(parseJson_(row.criteria_json, null)) && (isAdminRole_(profile.role) || judgeIdentity_(row.judge_email) === judgeIdentity_(profile.email)))
+        .map(scoreForClient_) : [],
     mentors: mentors,
     attendanceSessions: isAdminRole_(profile.role) ? readObjects_(ss.getSheetByName(SHEETS.attendanceSessions)).filter((row) => String(row.id).startsWith('byp26-')).map((row) => ({ id: row.id, title: row.title, token: row.token, startsAt: row.starts_at, endsAt: row.ends_at, location: row.location })) : [],
     attendanceRecords: readObjects_(ss.getSheetByName(SHEETS.attendanceRecords)).filter((row) => teamIds.includes(row.team_id) && (isAdminRole_(profile.role) || String(row.email).toLowerCase() === profile.email || profile.role === 'dosen')).map((row) => ({ id: row.id, sessionId: row.session_id, teamId: row.team_id, name: row.name, status: row.status, submittedAt: row.submitted_at, photoUrl: row.photo_drive_url })),
@@ -973,23 +973,83 @@ function persistSubmission_(sheetName, row, profile, action, entityType) {
   }
 }
 
+const JUDGE_WEIGHTS_2026 = Object.freeze({
+  digital: [20, 20, 40, 20],
+  catalog: [20, 20, 35, 25],
+  innovation: [20, 20, 35, 25],
+});
+
+function judgeIdentity_(value) {
+  const email = String(value || '').trim().toLowerCase();
+  return email.replace(/^([a-z0-9]+(?:\.[a-z0-9]+)*)@gmail\.com$/, (_, local) => local.replace(/\./g, '') + '@gmail.com');
+}
+
+function scoreForClient_(row) {
+  return { id: row.id, teamId: row.team_id, category: row.category, score: Number(row.score), note: row.note || '', criteria: parseJson_(row.criteria_json, []) };
+}
+
+function provisionJudge_(payload) {
+  const actor = requireProfile_(payload);
+  if (!isAdminRole_(actor.role)) throw apiError_('FORBIDDEN', 'Hanya panitia yang dapat menyiapkan akun juri.');
+  const email = String(payload.email || '').trim().toLowerCase();
+  const name = String(payload.name || '').trim();
+  if (!/^[a-z0-9][^\s@]*@[^\s@]+\.[^\s@]+$/i.test(email) || email.length > 254 || !name || name.length > 120 || /^[=+@-]/.test(name)) {
+    throw apiError_('INVALID_JUDGE', 'Isi nama dan email akun Google juri dengan benar.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw apiError_('BUSY', 'Akun sedang diperbarui. Coba lagi.');
+  try {
+    const ss = getSpreadsheet_();
+    const matches = readObjects_(ss.getSheetByName(SHEETS.appUsers)).filter((user) => judgeIdentity_(user.email) === judgeIdentity_(email));
+    const user = matches[0];
+    if (matches.length > 1 || (user && (String(user.email).trim().toLowerCase() !== email || (user.role !== 'juri' && (user.role || user.status !== 'pending'))))) {
+      throw apiError_('ACCOUNT_CONFLICT', 'Email sudah terhubung ke akun lain atau ejaannya berbeda. Periksa AppUsers.');
+    }
+    const patch = { name: name, role: 'juri', status: 'active', campus_id: '', team_id: '', umkm_id: '' };
+    const id = user ? user.id : makeId_('user');
+    if (user) {
+      if (!updateObjectById_(SHEETS.appUsers, id, patch)) throw apiError_('UPDATE_FAILED', 'Akun juri belum tersimpan.');
+    } else {
+      appendObject_(SHEETS.appUsers, { ...patch, id: id, email: email, created_at: now_() });
+    }
+    audit_(actor.email, 'provisionJudge', 'user', id, { email: email, role: 'juri' });
+    SpreadsheetApp.flush();
+    return { ok: true, email: email };
+  } finally { lock.releaseLock(); }
+}
+
 function submitScore_(payload) {
   const profile = requireProfile_(payload);
-  if (!isAdminRole_(profile.role) && profile.role !== 'juri') return { ok: false, error: 'Role tidak boleh mengisi skor challenge.' };
-  if (!canAccessTeam_(profile, payload.team_id)) return { ok: false, error: 'Tim tidak sesuai dengan akses pengguna.' };
-  const score = Math.max(1, Math.min(100, Number(payload.score || 0)));
-  const row = {
-    id: makeId_('score'),
-    team_id: payload.team_id,
-    category: payload.category,
-    score: score,
-    note: payload.note || '',
-    judge_email: profile.email,
-    submitted_at: now_(),
-  };
-  appendObject_(SHEETS.challengeScores, row);
-  audit_(profile.email, 'submitScore', 'challenge_score', row.id, row);
-  return { ok: true, row: row };
+  if (profile.role !== 'juri') return { ok: false, error: 'Hanya akun juri yang boleh mengisi skor challenge.' };
+  const teamId = String(payload.team_id || '');
+  const category = String(payload.category || '');
+  const weights = Object.hasOwn(JUDGE_WEIGHTS_2026, category) ? JUDGE_WEIGHTS_2026[category] : null;
+  const criteria = parseJson_(payload.criteria_json, null);
+  const note = String(payload.note || '').trim();
+  if (!teamId.startsWith('byp26-') || !canAccessTeam_(profile, teamId)) throw apiError_('INVALID_TEAM', 'Pilih tim BYP 2026.');
+  if (!weights || !Array.isArray(criteria) || criteria.length !== 4 || criteria.some((value) => !Number.isInteger(value) || value < 1 || value > 100) || note.length > 500 || note.startsWith('=')) {
+    throw apiError_('INVALID_SCORE', 'Keempat nilai harus bilangan bulat 1 sampai 100; catatan maksimal 500 karakter dan tidak diawali tanda sama dengan.');
+  }
+  const score = criteria.reduce((total, value, index) => total + value * weights[index], 0) / 100;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) throw apiError_('BUSY', 'Penilaian sedang diproses. Coba lagi.');
+  try {
+    const ss = getSpreadsheet_();
+    const matches = readObjects_(ss.getSheetByName(SHEETS.challengeScores)).filter((row) =>
+      row.team_id === teamId && row.category === category && judgeIdentity_(row.judge_email) === judgeIdentity_(profile.email));
+    if (matches.length > 1) throw apiError_('SCORE_CONFLICT', 'Ada nilai ganda untuk karya ini. Hubungi panitia.');
+    const existing = matches[0];
+    const row = { id: existing ? existing.id : makeId_('score'), team_id: teamId, category: category, score: score,
+      note: note, judge_email: profile.email, submitted_at: now_(), criteria_json: JSON.stringify(criteria) };
+    if (existing) {
+      if (!updateObjectById_(SHEETS.challengeScores, existing.id, row)) throw apiError_('UPDATE_FAILED', 'Nilai belum tersimpan.');
+    } else {
+      appendObject_(SHEETS.challengeScores, row);
+    }
+    audit_(profile.email, 'submitScore', 'challenge_score', row.id, row);
+    SpreadsheetApp.flush();
+    return { ok: true, row: scoreForClient_(row) };
+  } finally { lock.releaseLock(); }
 }
 
 function submitAttendance_(payload) {
@@ -1045,6 +1105,7 @@ function exportCsv_(payload) {
   const profile = requireProfile_(payload);
   if (!isAdminRole_(profile.role) && !['dosen', 'kampus_viewer', 'pimpinan_viewer', 'juri'].includes(profile.role)) return { ok: false, error: 'Role tidak boleh export laporan.' };
   const sheetName = payload.sheet || SHEETS.teams;
+  if (sheetName === SHEETS.challengeScores && !isAdminRole_(profile.role)) throw apiError_('FORBIDDEN', 'Rekap seluruh nilai hanya untuk panitia.');
   if (!SCHEMAS[sheetName]) return { ok: false, error: 'Sheet export tidak dikenal.' };
   if (!isAdminRole_(profile.role) && ![SHEETS.teams, SHEETS.weeklyReports, SHEETS.outputs, SHEETS.challengeScores].includes(sheetName)) {
     return { ok: false, error: 'Sheet ini hanya boleh diexport admin.' };

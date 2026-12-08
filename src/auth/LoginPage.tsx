@@ -89,6 +89,7 @@ export default function LoginPage() {
           <div>
             <strong>Masuk dengan Google</strong>
             <span>Identitas Google diverifikasi oleh backend sebelum role dan data program dibuka.</span>
+            <span>Juri langsung masuk dengan akun Google yang telah disiapkan panitia, tanpa mendaftar.</span>
           </div>
           {hasGoogleBackend() ? <GoogleLoginButton onCredential={handleCredential} onError={setMessage} disabled={busy} /> : <div className="login-message warning">Layanan login belum tersedia. Hubungi panitia.</div>}
         </div>

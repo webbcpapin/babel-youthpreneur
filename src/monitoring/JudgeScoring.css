@@ -1,0 +1,60 @@
+.monitoring-nav .judge-nav-button {
+  min-height: 56px;
+  background: #0f766e;
+  color: #fff;
+  font-weight: 750;
+}
+
+.monitoring-nav .judge-nav-button:hover,
+.monitoring-nav .judge-nav-button.active {
+  background: #115e59;
+  color: #fff;
+}
+
+.judge-workspace, .judge-form, .judge-form fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.judge-workspace h2 { margin: 0; font-size: 1.45rem; }
+.judge-workspace p, .judge-form p { margin: 0; }
+.judge-workspace label, .judge-form label { display: grid; gap: 5px; font-weight: 650; min-width: 0; }
+.judge-workspace select, .judge-form input, .judge-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #aab8c8;
+  border-radius: 6px;
+  background: #fff;
+  color: #172433;
+  font: inherit;
+}
+
+.judge-form fieldset { margin: 0; padding: 0; border: 0; }
+.judge-form legend { padding: 0 0 6px; }
+.judge-form .judge-criterion {
+  grid-template-columns: minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #dce3ee;
+}
+.judge-criterion small { color: #0f766e; }
+.judge-criterion input { font-size: 1.25rem; text-align: center; font-variant-numeric: tabular-nums; }
+.judge-choices, .judge-admin-fields { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.judge-admin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.judge-choices .monitoring-button, .judge-work-link { min-height: 50px; overflow-wrap: anywhere; }
+.judge-save.monitoring-button { min-height: 58px; justify-content: center; font-size: 1.05rem; width: 100%; }
+.judge-total { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
+.judge-total strong { font-size: 1.5rem; }
+.judge-form p[role='status']:empty { display: none; }
+.judge-recap { overflow-x: auto; }
+.judge-recap table { border-collapse: collapse; width: 100%; margin-top: 12px; min-width: 490px; }
+.judge-recap th, .judge-recap td { border-bottom: 1px solid #dce3ee; padding: 9px 6px; text-align: left; vertical-align: top; }
+.judge-recap small { display: block; color: #475569; }
+
+@media (max-width: 620px) {
+  .judge-choices, .judge-admin-fields { grid-template-columns: 1fr; }
+}

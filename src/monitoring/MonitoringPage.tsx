@@ -20,6 +20,7 @@ import { getTeamPhoto } from '@/lib/team-photos'
 import { postAction } from '@/services/monitoring-api'
 import { prepareSubmission, saveSubmission, type SubmissionAttempt } from './submission'
 import AiToolkit from './AiToolkit'
+import JudgeScoring, { type Score } from './JudgeScoring'
 import WeeklyReports2026, { stateOf, weeklyCompletion, type WeeklyReport } from './WeeklyReports2026'
 import { WeeklyVisitSchedule, type WeeklyVisit } from './WeeklyVisits2026'
 import { activationDate, finalDeadlineLabel, reportingPeriods, reportIsOpen } from './monitoring-schedule'
@@ -67,13 +68,6 @@ type OutputItem = {
   driveLink?: string
 }
 
-type Score = {
-  teamId: string
-  category: string
-  score: number
-  note: string
-}
-
 type Mentor = {
   id: string
   name: string
@@ -93,6 +87,7 @@ type MonitoringData = {
   reports: WeeklyReport[]
   outputs: OutputItem[]
   scores: Score[]
+  judgeScoringReady?: boolean
   mentors: Mentor[]
 }
 
@@ -157,6 +152,7 @@ async function fetchGoogleData(): Promise<MonitoringData> {
     reports: ((payload.reports as WeeklyReport[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
     outputs: ((payload.outputs as OutputItem[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
     scores: ((payload.scores as Score[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
+    judgeScoringReady: payload.judgeScoringReady === true,
     mentors: (payload.mentors as Mentor[] | undefined) ?? [],
   }
 }
@@ -174,7 +170,7 @@ function toMonitoringRole(role: string): Role {
 
 function MonitoringPage() {
   const { profile: authProfile, logout } = useAuth()
-  const [view, setView] = useState<View>('dashboard')
+  const [view, setView] = useState<View>(() => authProfile?.role === 'juri' ? 'challenge' : 'dashboard')
   const [query, setQuery] = useState('')
   const [data, setData] = useState<MonitoringData>(emptyMonitoringData)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -236,12 +232,12 @@ function MonitoringPage() {
           </div>
 
           <nav className="monitoring-nav" aria-label="Navigasi monitoring">
-            {navItems.filter((item) => (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (item.key !== 'approvals' || profile.role === 'admin')).map((item) => {
+            {navItems.filter((item) => profile.role === 'juri' ? item.key === 'challenge' : (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
               const Icon = item.icon
               return (
-                <button className={view === item.key ? 'nav-button active' : 'nav-button'} key={item.key} onClick={() => setView(item.key)}>
+                <button className={`nav-button${view === item.key ? ' active' : ''}${item.key === 'challenge' ? ' judge-nav-button' : ''}`} key={item.key} onClick={() => setView(item.key)}>
                   <Icon size={18} />
-                  {item.label}
+                  {item.key === 'challenge' ? 'Penilaian Juri' : item.label}
                 </button>
               )
             })}
@@ -294,7 +290,10 @@ function MonitoringPage() {
             if (report.week === 3) void fetchGoogleData().then(setData).catch(() => {})
           }} />}
           {view === 'outputs' && <OutputTracker profile={profile} teams={scopedTeams} outputs={data.outputs} setData={setData} />}
-          {view === 'challenge' && <ChallengeScoring profile={profile} teams={scopedTeams} scores={data.scores} />}
+          {view === 'challenge' && backendStatus.mode === 'google' && !data.judgeScoringReady && <p className="empty-state">Penilaian belum dibuka. Hubungi panitia.</p>}
+          {view === 'challenge' && data.judgeScoringReady && <JudgeScoring role={profile.role} teams={scopedTeams} scores={data.scores} outputs={data.outputs} onSave={(score) => {
+            setData((current) => ({ ...current, scores: [...current.scores.filter((item) => item.id !== score.id), score] }))
+          }} />}
           {view === 'pendamping' && <MentorCenter profile={profile} mentors={data.mentors} teams={scopedTeams} />}
           {view === 'approvals' && <ApprovalCenter />}
           {view === 'reports' && <ReportCenter profile={profile} teams={scopedTeams} />}
@@ -570,46 +569,6 @@ function OutputTracker({ profile, teams: visibleTeams, outputs: activeOutputs, s
   )
 }
 
-function ChallengeScoring({ profile, teams: visibleTeams, scores: activeScores }: { profile: Profile; teams: Team[]; scores: Score[] }) {
-  const ranked = activeScores
-    .filter((score) => visibleTeams.some((team) => team.id === score.teamId))
-    .sort((left, right) => right.score - left.score)
-
-  return (
-    <div className="content-grid">
-      {(profile.role === 'admin' || profile.role === 'juri') && (
-        <section className="panel">
-          <div className="panel-title">
-            <h3>Rubrik Penilaian Challenge</h3>
-            <span className="muted">Nilai 1 sampai 100</span>
-          </div>
-          <div className="material-list">
-            {['Kesesuaian kebutuhan UMKM', 'Kualitas output', 'Keterpakaian', 'Kreativitas', 'Dampak awal', 'Konsistensi'].map((rubric) => (
-              <span className="material-chip" key={rubric}>{rubric}</span>
-            ))}
-          </div>
-        </section>
-      )}
-      <section className="challenge-grid">
-        {ranked.map((score, index) => {
-          const team = visibleTeams.find((item) => item.id === score.teamId)
-          return (
-            <article className="challenge-card" key={`${score.teamId}-${score.category}`}>
-              <span className="module-number">{index + 1}</span>
-              <strong>{team?.name ?? '-'}</strong>
-              <p>{team?.umkm}</p>
-              <span>{score.category}</span>
-              <h3>Nilai {score.score}</h3>
-              <p>{score.note}</p>
-              <button className="monitoring-button primary" disabled={profile.role !== 'juri' && profile.role !== 'admin'}>Nilai Tim</button>
-            </article>
-          )
-        })}
-      </section>
-    </div>
-  )
-}
-
 type ApprovalRegistration = { id: string; email: string; name: string; requestedRole: string; institution: string; whatsapp?: string; note?: string; requestedAssignmentId?: string; suggestedAssignmentId?: string }
 type ApprovalCampus = { id: string; name: string }
 type ApprovalTeam = { id: string; name: string; campusId: string }
@@ -849,7 +808,7 @@ function pageTitle(view: View) {
     learning: 'Course Pelatihan',
     weekly: 'Laporan Mingguan',
     outputs: 'Output UMKM',
-    challenge: 'Challenge Scoring',
+    challenge: 'Penilaian Juri',
     pendamping: 'Data Pendamping',
     approvals: 'Persetujuan Akun',
     reports: 'Pusat Laporan',
