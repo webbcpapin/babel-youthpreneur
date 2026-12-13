@@ -218,6 +218,7 @@ function MonitoringPage() {
   }, [data.teams, profile, query])
 
   if (!profile) return null
+  const isJudge = profile.role === 'juri'
 
   return (
     <div className="monitoring-shell">
@@ -232,12 +233,12 @@ function MonitoringPage() {
           </div>
 
           <nav className="monitoring-nav" aria-label="Navigasi monitoring">
-            {navItems.filter((item) => profile.role === 'juri' ? item.key === 'challenge' : (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
+            {navItems.filter((item) => isJudge ? ['challenge', 'weekly'].includes(item.key) : (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
               const Icon = item.icon
               return (
                 <button className={`nav-button${view === item.key ? ' active' : ''}${item.key === 'challenge' ? ' judge-nav-button' : ''}`} key={item.key} onClick={() => setView(item.key)}>
                   <Icon size={18} />
-                  {item.key === 'challenge' ? 'Penilaian Juri' : item.label}
+                  {item.key === 'challenge' ? 'Penilaian Juri' : isJudge && item.key === 'weekly' ? 'Laporan Peserta' : item.label}
                 </button>
               )
             })}
@@ -259,7 +260,7 @@ function MonitoringPage() {
           <header className="monitoring-topbar">
             <div>
               <p className="workspace-label">Workspace {profile.title}</p>
-              <h1 className="page-title">{pageTitle(view)}</h1>
+              <h1 className="page-title">{isJudge && view === 'weekly' ? 'Laporan Peserta' : pageTitle(view)}</h1>
             </div>
             <div className="top-actions">
               <label>

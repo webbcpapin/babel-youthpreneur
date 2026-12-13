@@ -82,7 +82,10 @@ function downloadCsv(rows: Array<Record<string, string | number>>) {
   const link = document.createElement('a'); link.href = url; link.download = 'laporan-mingguan-byp-2026.csv'; link.click(); URL.revokeObjectURL(url)
 }
 
-export default function WeeklyReports2026({ profile, teams, reports, visits, onReport, onVisit }: Props) {
+export default function WeeklyReports2026({ profile, teams, reports: allReports, visits, onReport, onVisit }: Props) {
+  const isJudge = profile.role === 'juri'
+  const canExport = profile.role === 'admin' || profile.role === 'dosen'
+  const reports = useMemo(() => isJudge ? allReports.filter((report) => stateOf(report) !== 'draft') : allReports, [allReports, isJudge])
   const [teamFilter, setTeamFilter] = useState('')
   const [campusFilter, setCampusFilter] = useState('')
   const [umkmFilter, setUmkmFilter] = useState('')
@@ -220,14 +223,14 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
   return <div className="content-grid weekly-workspace">
     <section className="panel">
       <div className="panel-title"><div><h3>Laporan Pendampingan 2026</h3><p className="muted">Batas pengiriman {finalDeadlineLabel}. Jam resmi menyusul.</p><p className="muted">Laporan monitoring opsional dan bukan dasar penilaian challenge.</p></div>
-        {['admin', 'dosen'].includes(profile.role) && <button className="monitoring-button" onClick={() => downloadCsv(exportRows)}><Download size={16} /> CSV</button>}
+        {canExport && <button className="monitoring-button" onClick={() => downloadCsv(exportRows)}><Download size={16} /> CSV</button>}
       </div>
-      {['admin', 'dosen'].includes(profile.role) && <div className="weekly-filters">
+      {(canExport || isJudge) && <div className="weekly-filters">
         <label>Kampus<select value={campusFilter} onChange={(event) => changeCampus(event.target.value)}><option value="">Semua</option>{[...new Set(teams.map((team) => team.campus))].map((value) => <option key={value}>{value}</option>)}</select></label>
         <label>UMKM<select value={selectedUmkm} onChange={(event) => setUmkmFilter(event.target.value)}><option value="">{campusFilter ? 'Semua UMKM kampus ini' : 'Semua'}</option>{umkmOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Semua</option>{Object.entries(statusText).map(([key, value]) => <option value={key} key={key}>{value}</option>)}</select></label>
+        <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Semua</option>{Object.entries(statusText).filter(([key]) => !isJudge || key !== 'draft').map(([key, value]) => <option value={key} key={key}>{value}</option>)}</select></label>
       </div>}
-      {['admin', 'dosen'].includes(profile.role) && <div className="weekly-matrix" role="table" aria-label="Matriks laporan mingguan">
+      {(canExport || isJudge) && <div className="weekly-matrix" role="table" aria-label="Matriks laporan mingguan">
         <div className="weekly-matrix-row weekly-matrix-head" role="row"><span>Tim / UMKM</span>{periods.map((item) => <span key={item.week}>Minggu {item.week}</span>)}</div>
         {filteredTeams.map((team) => <div className="weekly-matrix-row" role="row" key={team.id}><strong>{team.name}<small>{team.umkm} · {team.campus}</small></strong>{periods.map((item) => { const row = reports.find((entry) => entry.teamId === team.id && entry.week === item.week); return <button key={item.week} className={`weekly-status ${stateOf(row)}`} onClick={() => { setTeamFilter(team.id); setWeek(item.week) }}>{statusText[stateOf(row)]}<small>{weeklyCompletion(row, item.week)}%</small></button> })}</div>)}
       </div>}
@@ -239,10 +242,11 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
       <p className="muted">Progres tiap minggu = 70% checklist selesai dengan bukti + 30% setelah verifikasi panitia. Progres keseluruhan = rata-rata tiga minggu.</p>
       <div className="weekly-periods">{periods.map((item) => { const row = reports.find((entry) => entry.teamId === chosenTeam.id && entry.week === item.week); return <button className={week === item.week ? 'weekly-period active' : 'weekly-period'} key={item.week} disabled={busy} onClick={() => setWeek(item.week)}><strong>Minggu {item.week}</strong><span>{item.dates}</span><small>{statusText[stateOf(row)]} · {weeklyCompletion(row, item.week)}%</small></button> })}</div>
       <div className="weekly-period-heading"><h3>Minggu {week}: {period.focus}</h3><span className={`status-pill ${stateOf(report)}`}>{statusText[stateOf(report)]}</span></div>
+      {isJudge && !report ? <p className="empty-state">Tim ini belum mengirim laporan untuk minggu ini.</p> : <>
       {report?.reviewNote && <p className="weekly-note">Catatan review: {report.reviewNote}</p>}
       {report?.umkmNote && <p className="weekly-note">Catatan UMKM: {report.umkmNote}</p>}
       {isStudent && <WeeklyVisitEditor key={`${chosenTeam.id}:${week}`} teamId={chosenTeam.id} week={week} visits={teamVisits} onSave={onVisit} />}
-      {!isStudent && plannedVisit?.plannedVisitAt && <p>Rencana kunjungan: {jakartaTimestamp(plannedVisit.plannedVisitAt + ':00+07:00')} WIB</p>}
+      {!isStudent && !isJudge && plannedVisit?.plannedVisitAt && <p>Rencana kunjungan: {jakartaTimestamp(plannedVisit.plannedVisitAt + ':00+07:00')} WIB</p>}
       {isStudent && !reportOpen && <p className="weekly-note">Checklist dibuka pada periode {period.dates}.</p>}
       {isStudent && week === 1 && <p className="muted">Pekerjaan sejak pelatihan 18 November 2026 dapat dimasukkan ke laporan Minggu 1.</p>}
       {isStudent && <p className="muted">Gunakan foto, tangkapan layar, atau tautan hasil kerja. Tautan yang sama boleh dipakai jika relevan. Bila hanya memakai catatan bukti, tulis minimal 12 karakter.</p>}
@@ -286,6 +290,7 @@ export default function WeeklyReports2026({ profile, teams, reports, visits, onR
       {editable && <div className="weekly-actions"><button className="monitoring-button" disabled={busy} onClick={() => { void save('draft') }}>Simpan draft</button><button className="monitoring-button primary" disabled={busy || Date.now() >= finalDeadline} onClick={() => { void save('submit') }}>Kirim laporan</button></div>}
       {stateOf(report) === 'submitted' && ['admin', 'dosen', 'umkm'].includes(profile.role) && <div className="weekly-review"><label>Catatan review<textarea maxLength={1000} value={reviewNote} disabled={busy} onChange={(event) => setReviewNote(event.target.value)} /></label><div className="weekly-actions">{['admin', 'dosen'].includes(profile.role) && <button className="monitoring-button" disabled={busy || !reviewNote.trim()} onClick={() => { void review('revision') }}>Minta revisi</button>}{profile.role === 'admin' && <button className="monitoring-button primary" disabled={busy} onClick={() => { void review('verified') }}>Verifikasi</button>}{profile.role === 'umkm' && <><button className="monitoring-button" disabled={busy || !reviewNote.trim()} onClick={() => { void review('umkm_revision') }}>Minta perbaikan</button><button className="monitoring-button primary" disabled={busy} onClick={() => { void review('umkm_approve') }}>Setujui hasil</button></>}</div></div>}
       {message && <p className="form-message" role="status">{message}</p>}
+      </>}
     </section>
     <section className="panel"><div className="panel-title"><h3>Perubahan Nyata bagi UMKM</h3></div><div className="report-list">{reports.filter((row) => row.teamId === chosenTeam.id && stateOf(row) === 'verified').flatMap((row) => row.items?.filter((item) => item.status === 'done' && safeUrl(item.evidenceUrl)).map((item) => ({ ...item, week: row.week })) || []).map((item) => <div className="weekly-impact" key={`${item.week}-${item.id}`}><span>Minggu {item.week}</span><strong>{periods[item.week - 1].tasks.find((task) => task.id === item.id)?.label}</strong><a href={safeUrl(item.evidenceUrl)} target="_blank" rel="noopener noreferrer">Lihat bukti <ExternalLink size={13} /></a></div>)}{!reports.some((row) => row.teamId === chosenTeam.id && stateOf(row) === 'verified') && <p className="muted">Belum ada bukti terverifikasi. Perubahan akan muncul setelah panitia memeriksa laporan.</p>}</div></section></>}
   </div>
