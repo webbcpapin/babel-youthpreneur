@@ -5,6 +5,7 @@ import RegistrationForm from './auth/RegistrationForm'
 import { REGISTRATION_PROFILES } from './auth/registration-profiles'
 import { ProtectedRoute, RoleBasedRoute } from './auth/RouteGuards'
 import MonitoringPage from './monitoring/MonitoringPage'
+import JudgeSimulation from './monitoring/JudgeSimulation'
 import DokumentasiPage from './pages/DokumentasiPage'
 import EvaluasiPage from './pages/EvaluasiPage'
 import HomePage from './pages/HomePage'
@@ -25,6 +26,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/uji-juri" element={<JudgeSimulation />} />
       <Route path="/register/mahasiswa" element={<RegisterMahasiswaPage />} />
       <Route path="/register/umkm" element={<RegisterUmkmPage />} />
       {(['dosen', 'universitas', 'juri', 'kemenkeu'] as const).map((kind) => (

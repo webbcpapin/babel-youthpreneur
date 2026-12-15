@@ -38,8 +38,8 @@ function validLink(value?: string) {
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 const refreshTime = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', timeStyle: 'medium' })
 
-export default function JudgeScoring({ role, teams, scores, outputs, onSave }: {
-  role: string; teams: Team[]; scores: Score[]; outputs: Work[]; onSave: (score: Score) => void
+export default function JudgeScoring({ role, teams, scores, outputs, onSave, simulationId }: {
+  role: string; teams: Team[]; scores: Score[]; outputs: Work[]; onSave: (score: Score) => void; simulationId?: string
 }) {
   const [teamId, setTeamId] = useState('')
   const [category, setCategory] = useState(judgeChallenges[0].id)
@@ -59,6 +59,7 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave }: {
     update()
   }
 
+  if (role === 'admin' && simulationId) return null
   if (role === 'admin') return <JudgeAdmin teams={teams} scores={ballots} />
   if (role !== 'juri') return null
   if (!team) return <p className="empty-state">Belum ada tim BYP 2026 yang tersedia untuk dinilai.</p>
@@ -85,7 +86,7 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave }: {
           </a>
         ))}
       </div>
-      <JudgeForm key={team.id + ':' + category} teamId={team.id} challenge={challenge} existing={active} busy={busy} setBusy={setBusy}
+      <JudgeForm key={team.id + ':' + category} teamId={team.id} challenge={challenge} existing={active} simulationId={simulationId} busy={busy} setBusy={setBusy}
         notice={notice} setNotice={setNotice} onEdit={() => { setHasUnsaved(true); setNotice('') }} onSave={(score) => {
           onSave(score); setHasUnsaved(false)
         }} />
@@ -93,8 +94,8 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave }: {
   )
 }
 
-function JudgeForm({ teamId, challenge, existing, busy, setBusy, notice, setNotice, onEdit, onSave }: {
-  teamId: string; challenge: Challenge; existing?: Score; busy: boolean; setBusy: (value: boolean) => void;
+function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, notice, setNotice, onEdit, onSave }: {
+  teamId: string; challenge: Challenge; existing?: Score; simulationId?: string; busy: boolean; setBusy: (value: boolean) => void;
   notice: string; setNotice: (text: string) => void; onEdit: () => void; onSave: (score: Score) => void
 }) {
   const [values, setValues] = useState(() => challenge.criteria.map((_, index) => existing?.criteria[index]?.toString() ?? ''))
@@ -106,8 +107,17 @@ function JudgeForm({ teamId, challenge, existing, busy, setBusy, notice, setNoti
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    const token = readStoredSession()?.token
     if (!valid || saving.current) return
+    // Simulation is local-only and never calls the production scoring API.
+    if (simulationId) {
+      if (note.trim().startsWith('=')) { setNotice('Catatan tidak boleh diawali tanda sama dengan.'); return }
+      try {
+        onSave({ id: `${simulationId}:${teamId}:${challenge.id}`, teamId, category: challenge.id, score: total, note: note.trim(), criteria })
+        setNotice('Nilai simulasi tersimpan di perangkat ini.')
+      } catch { setNotice('Penyimpanan lokal gagal. Periksa pengaturan browser.') }
+      return
+    }
+    const token = readStoredSession()?.token
     if (!token) { setNotice('Sesi tidak tersedia. Silakan masuk kembali.'); return }
     saving.current = true
     setBusy(true)
