@@ -48,6 +48,6 @@ export default function JudgeSimulation() {
         {standings.map(r => <tr key={r.id}><td>{r.rank ?? '–'}</td><th>{r.name}</th><td>{r.count ? r.score.toLocaleString('id-ID') : '–'}</td><td>{r.count}/4</td></tr>)}
       </tbody></table></div>
       <p className="muted">Gunakan empat profil untuk menguji rekap. Hasil ini bukan nilai resmi.</p>
-    </section> : <JudgeScoring key={judge + ':' + ballots.filter(b=>b.judge===judge).length} role="juri" teams={teams} scores={ballots.filter(b => b.judge === judge)} outputs={[]} onSave={save} simulationId={judge} />}
+    </section> : <JudgeScoring key={judge} role="juri" teams={teams} scores={ballots.filter(b => b.judge === judge)} outputs={[]} onSave={save} simulationId={judge} />}
   </main>
 }
