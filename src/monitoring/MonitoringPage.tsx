@@ -88,6 +88,7 @@ type MonitoringData = {
   outputs: OutputItem[]
   scores: Score[]
   judgeScoringReady?: boolean
+  judgeScoringSchema?: string
   mentors: Mentor[]
 }
 
@@ -152,7 +153,8 @@ async function fetchGoogleData(): Promise<MonitoringData> {
     reports: ((payload.reports as WeeklyReport[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
     outputs: ((payload.outputs as OutputItem[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
     scores: ((payload.scores as Score[] | undefined) ?? []).filter((row) => teamIds.has(row.teamId)),
-    judgeScoringReady: payload.judgeScoringReady === true,
+    judgeScoringReady: payload.judgeScoringReady === true && payload.judgeScoringSchema === 'two-challenges-v2',
+    judgeScoringSchema: typeof payload.judgeScoringSchema === 'string' ? payload.judgeScoringSchema : undefined,
     mentors: (payload.mentors as Mentor[] | undefined) ?? [],
   }
 }
@@ -291,7 +293,7 @@ function MonitoringPage() {
             if (report.week === 3) void fetchGoogleData().then(setData).catch(() => {})
           }} />}
           {view === 'outputs' && <OutputTracker profile={profile} teams={scopedTeams} outputs={data.outputs} setData={setData} />}
-          {view === 'challenge' && backendStatus.mode === 'google' && !data.judgeScoringReady && <p className="empty-state">Penilaian belum dibuka. Hubungi panitia.</p>}
+          {view === 'challenge' && backendStatus.mode === 'google' && !data.judgeScoringReady && <p className="empty-state">{data.judgeScoringSchema !== 'two-challenges-v2' ? 'Backend penilaian belum diperbarui ke dua challenge. Panitia perlu deploy versi Apps Script terbaru.' : 'Penilaian belum dibuka. Hubungi panitia.'}</p>}
           {view === 'challenge' && data.judgeScoringReady && <JudgeScoring role={profile.role} teams={scopedTeams} scores={data.scores} outputs={data.outputs} onSave={(score) => {
             setData((current) => ({ ...current, scores: [...current.scores.filter((item) => item.id !== score.id), score] }))
           }} />}
