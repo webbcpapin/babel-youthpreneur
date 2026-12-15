@@ -28,8 +28,8 @@ export default function JudgeSimulation() {
     localStorage.setItem(KEY, JSON.stringify(next))
     setBallots(next)
   }
-  return <main className="monitoring-page" style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px 48px' }}>
-    <section className="panel" style={{ padding: 24, marginBottom: 20 }}>
+  return <main className="monitoring-shell judge-simulation">
+    <section className="panel simulation-controls">
       <p className="eyebrow">Babel Youthpreneur 2026 · Mode simulasi</p>
       <h1>Uji Penilaian Juri</h1>
       <p>Empat profil dummy, sepuluh tim fiktif. Nilai hanya tersimpan di browser ini, bukan di database resmi. Tidak memerlukan login Google.</p>
@@ -38,8 +38,8 @@ export default function JudgeSimulation() {
         <option value="recap">Rekap Panitia (Simulasi)</option>
       </select></label>
       <p>{ballots.length} / {judges.length * teams.length * judgeChallenges.length} lembar simulasi tersimpan</p>
-      <button type="button" className="monitoring-button" onClick={() => { if (window.confirm('Hapus semua nilai simulasi di browser ini?')) { localStorage.removeItem(KEY); setBallots([]) } }}>Reset nilai simulasi</button>
-      <a className="monitoring-button" href="#/monitoring">Kembali ke penilaian resmi</a>
+      <div className="simulation-actions"><button type="button" className="monitoring-button" onClick={() => { if (window.confirm('Hapus semua nilai simulasi di browser ini?')) { localStorage.removeItem(KEY); setBallots([]) } }}>Reset nilai simulasi</button>
+      <a className="monitoring-button" href="#/monitoring">Kembali ke penilaian resmi</a></div>
     </section>
     {judge === 'recap' ? <section className="panel judge-scoring judge-recap" style={{ padding: 24 }}>
       <h2>Rekap simulasi</h2>

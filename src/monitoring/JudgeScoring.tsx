@@ -64,11 +64,11 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
   if (!team) return <p className="empty-state">Belum ada tim BYP 2026 yang tersedia untuk dinilai.</p>
 
   return (
-    <section className="judge-scoring content-grid" aria-labelledby="judge-title">
-      <div className="judge-workspace">
-        <header><h2 id="judge-title">Lembar Penilaian Challenge</h2><p className="muted">{done} dari {judgeChallenges.length} challenge tim sudah dinilai</p></header>
+    <section className="judge-scoring judge-entry content-grid" aria-labelledby="judge-title">
+      <div className="judge-workspace panel">
+        <header><h2 id="judge-title">Lembar Penilaian Challenge</h2><p className="muted">{done} dari {judgeChallenges.length} challenge tim sudah dinilai</p><p className="judge-progress-text">{new Set(ballots.map(item => item.teamId + ":" + item.category)).size} / {teams.length * judgeChallenges.length} lembar tersimpan</p></header>
         <label>Tim yang dinilai<select value={team.id} disabled={busy} onChange={(event) => pick(() => setTeamId(event.target.value))}>
-          {teams.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {teams.map((item) => <option key={item.id} value={item.id}>{item.name} ({new Set(ballots.filter(b => b.teamId === item.id).map(b => b.category)).size}/{judgeChallenges.length})</option>)}
         </select></label>
         <div className="judge-choices" role="group" aria-label="Pilih challenge">
           {judgeChallenges.map((item) => (
@@ -142,7 +142,7 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
           {challenge.id === 'catalog_innovation' && (index === 0 || index === 2) && <h4 style={{ margin: '16px 0 8px' }}>{index === 0 ? 'Best Catalog Product (40%)' : 'Best Innovative Business Idea (60%)'}</h4>}
           <label className="judge-criterion">
             <span>{label} <small>{weight}%</small></span>
-            <input type="number" min={1} max={100} step={1} inputMode="numeric" required value={values[index]} onChange={(event) => {
+            <input aria-label={label + " (" + weight + "%)"} type="number" min={1} max={100} step={1} inputMode="numeric" required value={values[index]} onChange={(event) => {
               const value = event.target.value
               setValues((current) => current.map((score, i) => i === index ? value : score))
               onEdit()
@@ -153,9 +153,11 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
         <label>Catatan (opsional)<textarea rows={2} maxLength={500} value={note} onChange={(event) => { setNote(event.target.value); onEdit() }} /></label>
       </fieldset>
       {challenge.id === 'catalog_innovation' && <p className="muted">Katalog: {valid ? numberFormat.format((criteria[0] * 20 + criteria[1] * 20) / 100) : '–'} / 40 · Ide bisnis: {valid ? numberFormat.format((criteria[2] * 35 + criteria[3] * 25) / 100) : '–'} / 60</p>}
-      <div className="judge-total">Skor berbobot <strong>{valid ? numberFormat.format(total) : '–'}</strong></div>
+      <div className="judge-save-area">
+      <div className="judge-total">Skor berbobot <strong>{valid ? numberFormat.format(total) : '–'}<small> / 100</small></strong></div>
       <button type="submit" className="monitoring-button primary judge-save" disabled={!valid || busy}><ClipboardCheck size={24} aria-hidden="true" />{busy ? 'Menyimpan...' : 'Simpan Penilaian'}</button>
-      <p role="status">{notice}</p>
+      <p role="status" aria-live="polite">{notice}</p>
+      </div>
     </form>
   )
 }

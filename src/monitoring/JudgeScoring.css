@@ -59,3 +59,55 @@
 @media (max-width: 620px) {
   .judge-choices, .judge-admin-fields { grid-template-columns: 1fr; }
 }
+
+/* Larger touch targets and adaptive two-challenge layout. */
+.judge-scoring, .judge-scoring > *, .judge-recap-table { min-width: 0; }
+.judge-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.judge-choices .monitoring-button { padding: 12px; line-height: 1.35; text-align: center; white-space: normal; }
+.judge-work-link { padding: 10px 12px; line-height: 1.4; text-align: left; justify-content: flex-start; }
+.judge-work-link svg { flex-shrink: 0; }
+.judge-workspace header { display: grid; gap: 5px; }
+.judge-progress-text { font-weight: 700; color: #0f766e !important; font-size: .9rem; }
+.judge-form .judge-criterion span { overflow-wrap: anywhere; line-height: 1.45; }
+.judge-criterion small { display: inline-block; font-size: .85em; font-weight: 750; }
+.judge-form .judge-criterion input { min-height: 56px; font-size: 1.4rem; }
+.judge-total strong small { font-size: .75rem; color: #64748b; font-weight: 500; }
+.judge-save-area { display: grid; gap: 6px; background: #fff; }
+.judge-save-area p[role="status"] { font-weight: 650; overflow-wrap: anywhere; }
+.judge-entry { align-items: start; }
+.judge-recap-table { max-width: 100%; overscroll-behavior-x: contain; }
+.judge-simulation { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; box-sizing: border-box; }
+.judge-simulation .simulation-controls { display: grid; gap: 10px; margin-bottom: 16px; }
+.judge-simulation .simulation-controls select { display: block; width: 100%; min-height: 48px; border: 1px solid #aab8c8; border-radius: 6px; font-size: 16px; padding: 8px; background: #fff; }
+.judge-simulation .simulation-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 900px) {
+  .judge-entry { grid-template-columns: minmax(260px, .75fr) minmax(0, 1.25fr); gap: 16px; }
+  .judge-entry .judge-choices { grid-template-columns: minmax(0, 1fr); }
+  .judge-entry .judge-workspace { position: sticky; top: 16px; }
+}
+@media (min-width: 900px) and (max-width: 1180px) {
+  .judge-entry .judge-workspace { top: 78px; }
+}
+@media (max-width: 899px) {
+  .judge-entry { grid-template-columns: minmax(0, 1fr); }
+  .judge-entry .judge-workspace { position: static; }
+  .judge-form .judge-criterion { grid-template-columns: minmax(0, 1fr) 100px; }
+  .judge-entry .judge-form { padding: 16px; }
+}
+@media (max-width: 600px) {
+  .judge-scoring { gap: 12px; }
+  .judge-workspace, .judge-form, .judge-form fieldset { gap: 10px; }
+  .judge-workspace h2 { font-size: 1.2rem; }
+  .judge-form h3 { font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .judge-form h4 { font-size: .94rem; }
+  .judge-choices, .judge-admin-fields { grid-template-columns: minmax(0, 1fr); }
+  .judge-form .judge-criterion { grid-template-columns: minmax(0, 1fr) 82px; gap: 8px; padding: 9px 0; }
+  .judge-form .judge-criterion input { padding: 6px; font-size: 1.35rem; min-height: 54px; }
+  .judge-workspace select, .judge-form textarea { font-size: 16px; }
+  .judge-save.monitoring-button { min-height: 56px; }
+  .judge-recap th, .judge-recap td { font-size: .85rem; padding: 8px 6px; }
+  .judge-recap table { min-width: 340px; }
+  .judge-simulation { padding: 12px 10px 32px; }
+  .judge-simulation .simulation-controls { padding: 12px; }
+  .judge-simulation .simulation-actions > * { flex: 1 1 100%; }
+}

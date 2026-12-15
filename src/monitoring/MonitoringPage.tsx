@@ -8,6 +8,8 @@ import {
   Gauge,
   GraduationCap,
   LogOut,
+  Menu,
+  X,
   Medal,
   Search,
   Users,
@@ -174,6 +176,7 @@ function MonitoringPage() {
   const { profile: authProfile, logout } = useAuth()
   const [view, setView] = useState<View>(() => authProfile?.role === 'juri' ? 'challenge' : 'dashboard')
   const [query, setQuery] = useState('')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [data, setData] = useState<MonitoringData>(emptyMonitoringData)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [backendStatus, setBackendStatus] = useState<BackendStatus>(() => ({
@@ -223,9 +226,14 @@ function MonitoringPage() {
   const isJudge = profile.role === 'juri'
 
   return (
-    <div className="monitoring-shell">
-      <div className="monitoring-app">
-        <aside className="monitoring-sidebar">
+    <div className={`monitoring-shell${isJudge ? " judge-shell" : ""}`}>
+      <div className={`monitoring-app${mobileNavOpen ? " mobile-nav-open" : ""}`}>
+        <div className="monitoring-mobile-header">
+          <button type="button" className="monitoring-button mobile-menu-toggle" aria-label={mobileNavOpen ? "Tutup menu" : "Buka menu"} aria-expanded={mobileNavOpen} aria-controls="monitoring-sidebar" onClick={() => setMobileNavOpen(open => !open)}>{mobileNavOpen ? <X size={22} /> : <Menu size={22} />}</button>
+          <div className="mobile-brand"><img src="/images/byp-2026-logo-final.jpeg" alt="" /><div><strong>Babel Youthpreneur</strong><small>{isJudge ? "Penilaian Juri" : profile.title}</small></div></div>
+          <button type="button" className="monitoring-button mobile-logout" aria-label="Keluar" onClick={() => { void logout() }}><LogOut size={20} /></button>
+        </div>
+        <aside className="monitoring-sidebar" id="monitoring-sidebar">
           <div className="brand-row">
             <img className="brand-mark" src="/images/byp-2026-logo-final.jpeg" alt="" />
             <div>
@@ -238,7 +246,7 @@ function MonitoringPage() {
             {navItems.filter((item) => isJudge ? ['challenge', 'weekly'].includes(item.key) : (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
               const Icon = item.icon
               return (
-                <button className={`nav-button${view === item.key ? ' active' : ''}${item.key === 'challenge' ? ' judge-nav-button' : ''}`} key={item.key} onClick={() => setView(item.key)}>
+                <button className={`nav-button${view === item.key ? ' active' : ''}${item.key === 'challenge' ? ' judge-nav-button' : ''}`} key={item.key} aria-current={view === item.key ? 'page' : undefined} onClick={() => { setView(item.key); setMobileNavOpen(false) }}>
                   <Icon size={18} />
                   {item.key === 'challenge' ? 'Penilaian Juri' : isJudge && item.key === 'weekly' ? 'Laporan Peserta' : item.label}
                 </button>
@@ -258,14 +266,14 @@ function MonitoringPage() {
           </button>
         </aside>
 
-        <main className="monitoring-main">
+        <main className={`monitoring-main${view === "challenge" ? " monitoring-scoring-view" : ""}`}>
           <header className="monitoring-topbar">
             <div>
               <p className="workspace-label">Workspace {profile.title}</p>
               <h1 className="page-title">{isJudge && view === 'weekly' ? 'Laporan Peserta' : pageTitle(view)}</h1>
             </div>
             <div className="top-actions">
-              <label>
+              <label className="monitoring-search-label">
                 <span className="sr-only">Cari data monitoring</span>
                 <input className="search-box" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari tim, kampus, UMKM..." />
               </label>
