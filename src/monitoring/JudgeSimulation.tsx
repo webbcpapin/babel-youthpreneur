@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import JudgeScoring, { judgeChallenges, type Score } from './JudgeScoring'
 import { buildJudgeStandings } from './judge-standings'
 
-const KEY = 'byp2026-judge-simulation-v1'
+const KEY = 'byp2026-judge-simulation-v2'
 const judges = ['uji-juri-01', 'uji-juri-02', 'uji-juri-03', 'uji-juri-04']
 const teams = Array.from({ length: 10 }, (_, i) => ({ id: 'sim-team-' + (i + 1), name: 'Tim Simulasi ' + String(i + 1).padStart(2, '0'), campus: 'Data uji' }))
 type Ballot = Score & { judge: string }
@@ -37,7 +37,7 @@ export default function JudgeSimulation() {
         {judges.map((id, i) => <option key={id} value={id}>Juri Dummy {i + 1}</option>)}
         <option value="recap">Rekap Panitia (Simulasi)</option>
       </select></label>
-      <p>{ballots.length} / 120 lembar simulasi tersimpan</p>
+      <p>{ballots.length} / {judges.length * teams.length * judgeChallenges.length} lembar simulasi tersimpan</p>
       <button type="button" className="monitoring-button" onClick={() => { if (window.confirm('Hapus semua nilai simulasi di browser ini?')) { localStorage.removeItem(KEY); setBallots([]) } }}>Reset nilai simulasi</button>
       <a className="monitoring-button" href="#/monitoring">Kembali ke penilaian resmi</a>
     </section>

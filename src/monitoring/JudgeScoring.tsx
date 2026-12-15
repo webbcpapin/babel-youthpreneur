@@ -19,8 +19,7 @@ export const judgeChallenges = [
     { label: 'Analisis dan Potensi Dampak Strategi', weight: 40 },
     { label: 'Penyampaian Ide dan Presentasi', weight: 20 },
   ] },
-  { id: 'catalog', label: 'Best Catalog Product', criteria: common },
-  { id: 'innovation', label: 'Best Innovative Business Idea', criteria: common },
+  { id: 'catalog_innovation', label: 'Best Catalog Product & Best Innovative Business Idea', criteria: common },
 ]
 
 type Challenge = (typeof judgeChallenges)[number]
@@ -48,9 +47,9 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
   const [notice, setNotice] = useState('')
   const team = teams.find((entry) => entry.id === teamId) ?? teams[0]
   const challenge = judgeChallenges.find((item) => item.id === category) ?? judgeChallenges[0]
-  const ballots = scores.filter((item) => Array.isArray(item.criteria))
+  const ballots = scores.filter((item) => Array.isArray(item.criteria) && judgeChallenges.some(c => c.id === item.category))
   const active = ballots.find((item) => item.teamId === team?.id && item.category === category)
-  const done = ballots.filter((item) => item.teamId === team?.id).length
+  const done = new Set(ballots.filter((item) => item.teamId === team?.id).map(item => item.category)).size
 
   function pick(update: () => void) {
     if (hasUnsaved && !window.confirm('Ada nilai yang belum disimpan. Pindah tanpa menyimpannya?')) return
@@ -67,7 +66,7 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
   return (
     <section className="judge-scoring content-grid" aria-labelledby="judge-title">
       <div className="judge-workspace">
-        <header><h2 id="judge-title">Lembar Penilaian Challenge</h2><p className="muted">{done} dari 3 karya tim sudah dinilai</p></header>
+        <header><h2 id="judge-title">Lembar Penilaian Challenge</h2><p className="muted">{done} dari {judgeChallenges.length} challenge tim sudah dinilai</p></header>
         <label>Tim yang dinilai<select value={team.id} disabled={busy} onChange={(event) => pick(() => setTeamId(event.target.value))}>
           {teams.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
@@ -80,9 +79,9 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
             </button>
           ))}
         </div>
-        {outputs.filter((item) => item.teamId === team.id && item.type === challenge.label && validLink(item.driveLink)).map((item) => (
+        {outputs.filter((item) => item.teamId === team.id && (challenge.id === 'catalog_innovation' ? ['Best Catalog Product', 'Best Innovative Business Idea'].includes(item.type) : item.type === challenge.label) && validLink(item.driveLink)).map((item) => (
           <a key={item.id} className="monitoring-button judge-work-link" href={validLink(item.driveLink)} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={19} aria-hidden="true" /> {item.title || 'Buka karya'}
+            <ExternalLink size={19} aria-hidden="true" /> {item.type === item.title ? item.type : `${item.type} — ${item.title || 'Buka karya'}`}
           </a>
         ))}
       </div>
@@ -139,7 +138,9 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
       <fieldset disabled={busy}>
         <legend className="muted">Nilai tiap kriteria: 1–100</legend>
         {challenge.criteria.map(({ label, weight }, index) => (
-          <label className="judge-criterion" key={label}>
+          <div key={label}>
+          {challenge.id === 'catalog_innovation' && (index === 0 || index === 2) && <h4 style={{ margin: '16px 0 8px' }}>{index === 0 ? 'Best Catalog Product (40%)' : 'Best Innovative Business Idea (60%)'}</h4>}
+          <label className="judge-criterion">
             <span>{label} <small>{weight}%</small></span>
             <input type="number" min={1} max={100} step={1} inputMode="numeric" required value={values[index]} onChange={(event) => {
               const value = event.target.value
@@ -147,9 +148,11 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
               onEdit()
             }} />
           </label>
+          </div>
         ))}
         <label>Catatan (opsional)<textarea rows={2} maxLength={500} value={note} onChange={(event) => { setNote(event.target.value); onEdit() }} /></label>
       </fieldset>
+      {challenge.id === 'catalog_innovation' && <p className="muted">Katalog: {valid ? numberFormat.format((criteria[0] * 20 + criteria[1] * 20) / 100) : '–'} / 40 · Ide bisnis: {valid ? numberFormat.format((criteria[2] * 35 + criteria[3] * 25) / 100) : '–'} / 60</p>}
       <div className="judge-total">Skor berbobot <strong>{valid ? numberFormat.format(total) : '–'}</strong></div>
       <button type="submit" className="monitoring-button primary judge-save" disabled={!valid || busy}><ClipboardCheck size={24} aria-hidden="true" />{busy ? 'Menyimpan...' : 'Simpan Penilaian'}</button>
       <p role="status">{notice}</p>
@@ -244,7 +247,7 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
             ))}</tbody>
           </table>
         </div>
-        <p className="muted">Urutan berdasarkan akumulasi skor berbobot. Pastikan jumlah juri yang menilai lengkap sebelum menetapkan hasil akhir.</p>
+        <p className="muted">Urutan berdasarkan akumulasi skor berbobot per challenge. Pastikan empat juri sudah menilai setiap tim sebelum menetapkan hasil akhir.</p>
       </section>
       <form className="panel judge-form" onSubmit={(event) => { void provision(event) }}>
         <h3>Siapkan Akun Juri</h3>

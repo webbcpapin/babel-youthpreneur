@@ -237,7 +237,7 @@ function handleRequest_(e, method) {
     if (!action && method === 'POST') return json_(submitKurasi_(payload));
     if (!action && method === 'GET') return json_({ ok: true, service: 'Babel Youthpreneur Google Backend', modules: ['kurasi', 'monitoring'], time: now_() });
 
-    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), weeklyRevisionCloseAt: new Date(REVISION_DEADLINE_2026).toISOString(), judgeScoringReady: true });
+    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), weeklyRevisionCloseAt: new Date(REVISION_DEADLINE_2026).toISOString(), judgeScoringReady: true, judgeScoringSchema: 'two-challenges-v2', judgeCategories: Object.keys(JUDGE_WEIGHTS_2026) });
     if (action === 'getRegistrationOptions' && method === 'GET') return json_(getRegistrationOptions_());
     if (action !== 'test' && method !== 'POST') return json_({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Gunakan POST untuk tindakan ini.' });
     if (action === 'submitKurasi') return json_(submitKurasi_(payload));
@@ -311,6 +311,7 @@ function getData_(payload) {
     ok: true,
     mode: 'google',
     judgeScoringReady: isAdminRole_(profile.role) || profile.role === 'juri',
+    judgeScoringSchema: 'two-challenges-v2',
     profile: profile,
     teams: teams.map((team) => {
       const campus = campuses.find((item) => item.id === team.campus_id) || {};
@@ -347,7 +348,7 @@ function getData_(payload) {
     })),
     scores: isAdminRole_(profile.role) || profile.role === 'juri'
       ? readObjects_(ss.getSheetByName(SHEETS.challengeScores))
-        .filter((row) => teamIds.includes(row.team_id) && Array.isArray(parseJson_(row.criteria_json, null)) && (isAdminRole_(profile.role) || judgeIdentity_(row.judge_email) === judgeIdentity_(profile.email)))
+        .filter((row) => teamIds.includes(row.team_id) && Object.hasOwn(JUDGE_WEIGHTS_2026, String(row.category || '')) && Array.isArray(parseJson_(row.criteria_json, null)) && (isAdminRole_(profile.role) || judgeIdentity_(row.judge_email) === judgeIdentity_(profile.email)))
         .map(scoreForClient_) : [],
     mentors: mentors,
     attendanceSessions: isAdminRole_(profile.role) ? readObjects_(ss.getSheetByName(SHEETS.attendanceSessions)).filter((row) => String(row.id).startsWith('byp26-')).map((row) => ({ id: row.id, title: row.title, token: row.token, startsAt: row.starts_at, endsAt: row.ends_at, location: row.location })) : [],
@@ -982,8 +983,7 @@ function persistSubmission_(sheetName, row, profile, action, entityType) {
 
 const JUDGE_WEIGHTS_2026 = Object.freeze({
   digital: [20, 20, 40, 20],
-  catalog: [20, 20, 35, 25],
-  innovation: [20, 20, 35, 25],
+  catalog_innovation: [20, 20, 35, 25], // katalog 40%, ide bisnis 60%
 });
 
 function judgeIdentity_(value) {

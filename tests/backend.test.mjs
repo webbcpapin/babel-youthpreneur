@@ -340,6 +340,27 @@ test('jury scores are weighted server-side, isolated, and upserted by judge, tea
   assert.equal(b.context.getData_({ session_token: 'token' }).scores.length, 0)
 })
 
+test('combined challenge uses catalog 40% and business idea 60%, rejecting obsolete separate categories', () => {
+  const b = backend()
+  b.tables.AppUsers[0].role = 'juri'
+  const payload = { session_token: 'token', team_id: 'byp26-t1', category: 'catalog_innovation', criteria_json: '[80,90,85,95]' }
+  const first = b.context.submitScore_(payload)
+  assert.equal(first.row.score, 87.5)
+  assert.equal(first.row.category, 'catalog_innovation')
+  const second = b.context.submitScore_({ ...payload, criteria_json: '[100,100,100,100]' })
+  assert.equal(second.row.id, first.row.id)
+  assert.equal(second.row.score, 100)
+  assert.equal(b.tables.ChallengeScores.length, 1)
+  for (const category of ['catalog', 'innovation']) {
+    assert.throws(() => b.context.submitScore_({ ...payload, category }), { code: 'INVALID_SCORE' })
+  }
+  const health = b.context.handleRequest_({ parameter: { action: 'test' } }, 'GET')
+  assert.equal(health.judgeScoringSchema, 'two-challenges-v2')
+  assert.equal(Array.from(health.judgeCategories).join(','), 'digital,catalog_innovation')
+  b.tables.ChallengeScores.push({ ...b.tables.ChallengeScores[0], id: 'old-catalog', category: 'catalog' })
+  assert.equal(b.context.getData_({ session_token: 'token' }).scores.length, 1)
+})
+
 test('panitia can preactivate a judge without registration but cannot overwrite participants', () => {
   const b = backend()
   const payload = { session_token: 'token', email: 'judge@gmail.com', name: 'Judge' }
