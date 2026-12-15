@@ -139,6 +139,10 @@ function bypArchiveRun_() {
     bypArchiveCheckPermission_(bypArchiveGet_(BYP_ARCHIVE_CONFIG.spreadsheetId), allowed);
     const root = bypArchiveGet_(BYP_ARCHIVE_CONFIG.rootId);
     bypArchiveCheckPermission_(root, allowed);
+    if (!Array.isArray(root.owners) || root.owners.length !== 1 ||
+        String(root.owners[0].emailAddress || '').toLowerCase() !== BYP_ARCHIVE_CONFIG.ownerEmail) {
+      throw new Error('ARCHIVE_ROOT_OWNER_NOT_AGUNG');
+    }
     if (root.mimeType !== 'application/vnd.google-apps.folder') {
       throw new Error('ROOT_NOT_FOLDER');
     }
@@ -164,6 +168,8 @@ function bypArchiveRun_() {
         existing = existing.filter(function(f) {
           return f.mimeType !== 'application/vnd.google-apps.folder';
         }).map(function(f) { return bypArchiveGet_(f.id); });
+        // Salinan lama pun wajib lolos pemeriksaan izin sebelum tim diproses.
+        existing.forEach(function(f) { bypArchiveCheckPermission_(f, allowed); });
         (jobs[team.id] || []).forEach(function(job) {
           if (Date.now() - started > BYP_ARCHIVE_CONFIG.runLimitMs ||
               Date.now() >= Date.parse(BYP_ARCHIVE_CONFIG.cutoff)) return;
@@ -355,6 +361,10 @@ function bypArchiveResolve_(job) {
   // satu file tersebut boleh diambil meski judulnya tidak menyebut kategori.
   if (!job.extra && !eligible.length && all.length === 1 &&
       !classified[0].category) eligible = all;
+  // Satu folder kategori dengan berkas v1/v2 yang jelas: simpan semua versi.
+  if (!job.extra && !eligible.length && all.length > 1 &&
+      classified.every(function(x) { return !x.category; }) &&
+      bypArchiveExplicitVersions_(all)) eligible = all;
   if (!eligible.length) {
     throw new Error('NO_UNIQUE_CATEGORY_FILE: ' + job.category);
   }
@@ -405,10 +415,18 @@ function bypArchiveFingerprint_(meta) {
     }
     let blob;
     try {
-      blob = Drive.Files.export(meta.id, 'application/pdf');
-      if (!blob || typeof blob.getBytes !== 'function') {
-        throw new Error('Export tidak menghasilkan Blob');
+      // Endpoint export mengembalikan bytes. Apps Script memakai UrlFetchApp
+      // agar tidak menerima respons JSON dari Advanced Drive wrapper.
+      const endpoint = 'https://www.googleapis.com/drive/v3/files/' +
+        encodeURIComponent(meta.id) + '/export?mimeType=application%2Fpdf';
+      const response = UrlFetchApp.fetch(endpoint, {
+        headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()},
+        muteHttpExceptions: true
+      });
+      if (response.getResponseCode() !== 200) {
+        throw new Error('HTTP ' + response.getResponseCode() + ' saat ekspor hash');
       }
+      blob = response.getBlob();
     } catch (error) {
       throw new Error('CONTENT_HASH_EXPORT_FAILED: ' + String(error.message || error));
     }
@@ -526,7 +544,7 @@ function bypArchiveCopyOne_(team, job, source, existing, allowed) {
 
 function bypArchiveGet_(id) {
   const meta = Drive.Files.get(id, {
-    fields: 'id,name,mimeType,parents,owners(emailAddress),md5Checksum,' +
+    fields: 'id,name,mimeType,parents,driveId,owners(emailAddress),md5Checksum,' +
       'sha256Checksum,modifiedTime,version,trashed,appProperties',
     supportsAllDrives: true
   });
