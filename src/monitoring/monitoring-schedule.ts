@@ -3,6 +3,14 @@ export const finalDeadlineDay = '14 Desember'
 export const finalDeadlineLabel = `${finalDeadlineDay} 2026`
 // Keep the confirmed date open in WIB until the committee confirms a specific hour.
 export const finalDeadline = Date.parse('2026-12-15T00:00:00+07:00')
+export const revisionDeadline = Date.parse('2026-12-15T12:00:00+07:00')
+
+// A revision is available only for a report that was submitted before the initial cutoff.
+export function canSubmitReport(week: number, submittedAt?: string, now = Date.now()) {
+  if (now < finalDeadline) return true
+  const previous = Date.parse(submittedAt || '')
+  return week === 3 && now < revisionDeadline && Number.isFinite(previous) && previous < finalDeadline
+}
 
 export const reportingPeriods = [
   { week: 1, dates: '26–29 November 2026', starts: '2026-11-26' },

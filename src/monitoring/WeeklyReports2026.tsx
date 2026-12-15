@@ -3,7 +3,7 @@ import { CheckCircle2, Download, ExternalLink } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
 import { ApiError, postAction } from '@/services/monitoring-api'
 import { prepareSubmission, saveSubmission, type SubmissionAttempt } from './submission'
-import { activationDate, currentReportingWeek, finalDeadline, finalDeadlineLabel, jakartaTimestamp, reportIsOpen, reportingPeriods } from './monitoring-schedule'
+import { activationDate, canSubmitReport, currentReportingWeek, finalDeadline, finalDeadlineLabel, jakartaTimestamp, reportIsOpen, reportingPeriods } from './monitoring-schedule'
 import { WeeklyVisitEditor, type WeeklyVisit } from './WeeklyVisits2026'
 import { encodeWeeklyPhoto } from './weekly-photo'
 
@@ -13,7 +13,7 @@ export type WeeklyReport = {
   id: string; teamId: string; week: number; status?: 'draft' | 'submitted' | 'revision' | 'verified'
   items?: WeeklyItem[]; finalOutputs?: FinalOutputs; umkmApprovalUrl?: string; umkmApproved?: boolean
   obstacles?: string; nextPlan?: string; reviewNote?: string; umkmNote?: string; updatedAt?: string
-  submittedBy?: string; reviewedBy?: string; revision?: number; completion?: number
+  submittedBy?: string; submittedAt?: string; reviewedBy?: string; revision?: number; completion?: number
   activity?: string; progress?: string; validation?: 'pending' | 'validated' | 'revision' | 'draft'
 }
 
@@ -118,7 +118,7 @@ export default function WeeklyReports2026({ profile, teams, reports: allReports,
   const period = periods[week - 1]
   const isStudent = profile.role === 'mahasiswa'
   const reportOpen = reportIsOpen(week)
-  const editable = isStudent && reportOpen && stateOf(report) !== 'verified'
+  const editable = isStudent && reportOpen && stateOf(report) !== 'verified' && canSubmitReport(week, report?.submittedAt)
   const teamVisits = visits.filter((visit) => visit.teamId === chosenTeam?.id)
   const plannedVisit = teamVisits.find((visit) => visit.week === week)
 
@@ -177,6 +177,7 @@ export default function WeeklyReports2026({ profile, teams, reports: allReports,
 
   async function save(mode: 'draft' | 'submit') {
     if (inFlight.current || !chosenTeam || !editable) return
+    if (!canSubmitReport(week, report?.submittedAt)) { setMessage('Batas pengumpulan/revisi telah lewat atau revisi terakhir sudah dikirim. Hubungi panitia.'); return }
     if (mode === 'submit' && !items.some(hasEvidence)) { setMessage('Tambahkan setidaknya satu foto, tautan, atau catatan bukti.'); return }
     if (items.some((item) => item.status === 'done' && !hasEvidence(item))) { setMessage('Item selesai memerlukan foto, tautan, atau catatan relevan minimal 12 karakter.'); return }
     const payload = { team_id: chosenTeam.id, week, mode, items_json: JSON.stringify(items), final_outputs_json: JSON.stringify(outputs),
@@ -222,7 +223,7 @@ export default function WeeklyReports2026({ profile, teams, reports: allReports,
 
   return <div className="content-grid weekly-workspace">
     <section className="panel">
-      <div className="panel-title"><div><h3>Laporan Pendampingan 2026</h3><p className="muted">Batas pengiriman {finalDeadlineLabel}. Jam resmi menyusul.</p><p className="muted">Laporan monitoring opsional dan bukan dasar penilaian challenge.</p></div>
+      <div className="panel-title"><div><h3>Laporan Pendampingan 2026</h3><p className="muted">Batas pengiriman {finalDeadlineLabel} pukul 23.59 WIB. Revisi terakhir satu kali hingga 15 Desember 2026 pukul 12.00 WIB.</p><p className="muted">Laporan monitoring opsional dan bukan dasar penilaian challenge.</p></div>
         {canExport && <button className="monitoring-button" onClick={() => downloadCsv(exportRows)}><Download size={16} /> CSV</button>}
       </div>
       {(canExport || isJudge) && <div className="weekly-filters">
@@ -286,8 +287,9 @@ export default function WeeklyReports2026({ profile, teams, reports: allReports,
         })}
       </div>
       <div className="weekly-text-fields"><label>Kendala utama<textarea value={obstacles} maxLength={1000} disabled={!editable || busy} onChange={(event) => setObstacles(event.target.value)} /></label><label>Rencana tindak lanjut<textarea value={nextPlan} maxLength={1000} disabled={!editable || busy} onChange={(event) => setNextPlan(event.target.value)} /></label></div>
-      {week === 3 && <div className="weekly-final"><h3>Berkas akhir challenge</h3><p className="muted">Tautan berikut otomatis masuk ke menu Output setelah tersimpan. PDF dan persetujuan UMKM diperiksa panitia.</p>{([['marketing', 'Digital Marketing Strategy PDF (minimal 3 halaman)'], ['catalog', 'Best Catalog Product PDF (3-10 halaman)'], ['business', 'Best Innovative Business Idea PDF (3-5 halaman)']] as const).map(([key, label]) => <label key={key}>{label}<input type="url" value={outputs[key]} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, [key]: event.target.value }))} placeholder="https://drive.google.com/..." /></label>)}{[0, 1, 2].map((index) => <label key={index}>Konten publikasi {index + 1}<input type="url" value={outputs.contentLinks[index] || ''} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, contentLinks: current.contentLinks.map((url, position) => position === index ? event.target.value : url) }))} placeholder="https://instagram.com/..." /></label>)}<label>Bukti persetujuan / serah terima UMKM<input type="url" value={approvalUrl} disabled={!editable || busy} onChange={(event) => setApprovalUrl(event.target.value)} placeholder="https://drive.google.com/..." /></label><p className="muted">Kesiapan challenge: {challengeReady(report) ? 'Siap dan terverifikasi' : 'Belum lengkap atau belum terverifikasi'}</p></div>}
-      {editable && <div className="weekly-actions"><button className="monitoring-button" disabled={busy} onClick={() => { void save('draft') }}>Simpan draft</button><button className="monitoring-button primary" disabled={busy || Date.now() >= finalDeadline} onClick={() => { void save('submit') }}>Kirim laporan</button></div>}
+      {week === 3 && <div className="weekly-final"><h3>Berkas akhir challenge</h3><p className="muted">Tautan berikut otomatis masuk ke menu Output setelah tersimpan. PDF, proposal Word, dan persetujuan UMKM diperiksa panitia.</p>{([['marketing', 'Digital Marketing Strategy PDF (minimal 3 halaman)'], ['catalog', 'Best Catalog Product PDF (3-10 halaman)'], ['business', 'Best Innovative Business Idea Word (.docx, 3-5 halaman)']] as const).map(([key, label]) => <label key={key}>{label}<input type="url" value={outputs[key]} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, [key]: event.target.value }))} placeholder="https://drive.google.com/..." /></label>)}{[0, 1, 2].map((index) => <label key={index}>Konten publikasi {index + 1}<input type="url" value={outputs.contentLinks[index] || ''} disabled={!editable || busy} onChange={(event) => setOutputs((current) => ({ ...current, contentLinks: current.contentLinks.map((url, position) => position === index ? event.target.value : url) }))} placeholder="https://instagram.com/..." /></label>)}<label>Bukti persetujuan / serah terima UMKM<input type="url" value={approvalUrl} disabled={!editable || busy} onChange={(event) => setApprovalUrl(event.target.value)} placeholder="https://drive.google.com/..." /></label><p className="muted">Kesiapan challenge: {challengeReady(report) ? 'Siap dan terverifikasi' : 'Belum lengkap atau belum terverifikasi'}</p></div>}
+      {isStudent && reportOpen && !editable && stateOf(report) !== 'verified' && <p className="muted">Pengiriman ditutup atau revisi terakhir sudah dikirim. Hubungi panitia jika ada kendala.</p>}
+      {editable && <div className="weekly-actions"><button className="monitoring-button" disabled={busy} onClick={() => { void save('draft') }}>Simpan draft</button><button className="monitoring-button primary" disabled={busy || !canSubmitReport(week, report?.submittedAt)} onClick={() => { void save('submit') }}>Kirim laporan</button></div>}
       {stateOf(report) === 'submitted' && ['admin', 'dosen', 'umkm'].includes(profile.role) && <div className="weekly-review"><label>Catatan review<textarea maxLength={1000} value={reviewNote} disabled={busy} onChange={(event) => setReviewNote(event.target.value)} /></label><div className="weekly-actions">{['admin', 'dosen'].includes(profile.role) && <button className="monitoring-button" disabled={busy || !reviewNote.trim()} onClick={() => { void review('revision') }}>Minta revisi</button>}{profile.role === 'admin' && <button className="monitoring-button primary" disabled={busy} onClick={() => { void review('verified') }}>Verifikasi</button>}{profile.role === 'umkm' && <><button className="monitoring-button" disabled={busy || !reviewNote.trim()} onClick={() => { void review('umkm_revision') }}>Minta perbaikan</button><button className="monitoring-button primary" disabled={busy} onClick={() => { void review('umkm_approve') }}>Setujui hasil</button></>}</div></div>}
       {message && <p className="form-message" role="status">{message}</p>}
       </>}

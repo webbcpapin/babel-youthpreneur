@@ -55,6 +55,7 @@ const FINAL_OUTPUT_TYPES = {
   business: 'Best Innovative Business Idea',
 };
 const FINAL_DEADLINE_2026 = Date.parse('2026-12-15T00:00:00+07:00');
+const REVISION_DEADLINE_2026 = Date.parse('2026-12-15T12:00:00+07:00');
 
 function isPastFinalDeadline_(now = Date.now()) { return now >= FINAL_DEADLINE_2026; }
 
@@ -236,7 +237,7 @@ function handleRequest_(e, method) {
     if (!action && method === 'POST') return json_(submitKurasi_(payload));
     if (!action && method === 'GET') return json_({ ok: true, service: 'Babel Youthpreneur Google Backend', modules: ['kurasi', 'monitoring'], time: now_() });
 
-    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), judgeScoringReady: true });
+    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), weeklyRevisionCloseAt: new Date(REVISION_DEADLINE_2026).toISOString(), judgeScoringReady: true });
     if (action === 'getRegistrationOptions' && method === 'GET') return json_(getRegistrationOptions_());
     if (action !== 'test' && method !== 'POST') return json_({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Gunakan POST untuk tindakan ini.' });
     if (action === 'submitKurasi') return json_(submitKurasi_(payload));
@@ -728,7 +729,6 @@ function submitWeeklyReport_(payload) {
   if (!WEEKLY_PLAN_2026[week]) throw apiError_('INVALID_WEEK', 'Pilih periode laporan 1, 2, atau 3.');
   const mode = String(payload.mode || '');
   if (!['draft', 'submit'].includes(mode)) throw apiError_('INVALID_STATUS', 'Pilih simpan draft atau kirim laporan.');
-  if (mode === 'submit' && isPastFinalDeadline_()) throw apiError_('DEADLINE_PASSED', 'Batas pengiriman laporan 14 Desember 2026 sudah lewat.');
   const requestId = String(payload.request_id || '').trim();
   if (!requestId || requestId.length > 128) throw apiError_('REQUEST_ID_REQUIRED', 'ID pengiriman tidak valid.');
   const obstacles = String(payload.obstacles || '').trim();
@@ -754,6 +754,13 @@ function submitWeeklyReport_(payload) {
       return { ok: true, row: reportForClient_(existing), replayed: true };
     }
     if (existing && String(existing.report_status) === 'verified') throw apiError_('LOCKED', 'Laporan terverifikasi tidak dapat diubah. Hubungi panitia.');
+    // Drafts retain the previous submitted_at; one final resubmission consumes the revision window.
+    if (isPastFinalDeadline_()) {
+      const prior = existing ? Date.parse(String(existing.submitted_at || '')) : NaN;
+      if (week !== 3 || Date.now() >= REVISION_DEADLINE_2026 || !Number.isFinite(prior) || prior >= FINAL_DEADLINE_2026) {
+        throw apiError_('DEADLINE_PASSED', 'Batas pengumpulan/revisi telah lewat atau revisi terakhir sudah dikirim. Hubungi panitia.');
+      }
+    }
     const timestamp = now_();
     const previousItems = existing ? parseJson_(existing.items_json, []) : [];
     const stampedItems = items.map((item) => {
