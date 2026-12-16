@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, ClipboardCheck, ExternalLink, RefreshCw, UserPlus } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
 import { postAction } from '@/services/monitoring-api'
-import { buildJudgeMatrix, type RecapJudge } from './judge-standings'
+import { buildJudgeMatrix, buildJudgeStandings, type RecapJudge } from './judge-standings'
 import './JudgeScoring.css'
 
 const common = [
@@ -59,7 +59,7 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
   }
 
   if (role === 'admin' && simulationId) return null
-  if (role === 'admin') return <JudgeAdmin teams={teams} />
+  if (role === 'admin') return <JudgeAdmin teams={teams} scores={ballots} />
   if (role !== 'juri') return null
   if (!team) return <p className="empty-state">Belum ada tim BYP 2026 yang tersedia untuk dinilai.</p>
 
@@ -162,7 +162,7 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
   )
 }
 
-function JudgeAdmin({ teams }: { teams: Team[] }) {
+function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -171,6 +171,8 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
   const [liveScores, setLiveScores] = useState<Score[]>([])
   const [judges, setJudges] = useState<RecapJudge[] | null>(null)
   const [backendMissing, setBackendMissing] = useState(false)
+  const [fallbackScores, setFallbackScores] = useState<Score[] | null>(null)
+  const fallbackMode = useRef(false)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState(false)
@@ -179,6 +181,7 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
   const totalSaved = judgeChallenges.reduce((sum, item) => sum + buildJudgeMatrix(teams, judges ?? [], liveScores, item.id).saved, 0)
   const expected = teams.length * 4 * judgeChallenges.length
   const isReady = judges !== null
+  const fallbackRows = buildJudgeStandings(teams, fallbackScores ?? scores, category)
 
   useEffect(() => {
     let active = true
@@ -189,6 +192,15 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
       inFlight = true
       setRefreshing(true)
       try {
+        if (fallbackMode.current) {
+          const result = await postAction('getData', { session_token: token })
+          if (result.judgeScoringReady !== true || !Array.isArray(result.scores)) throw new Error('Rekap belum tersedia')
+          if (!active) return
+          setFallbackScores(result.scores as Score[])
+          setLastRefresh(new Date())
+          setRefreshError(false)
+          return
+        }
         const result = await postAction('getJudgeRecap', { session_token: token })
         if (result.judgeRecapReady !== true || !Array.isArray(result.scores) || !Array.isArray(result.judges)) throw new Error('Rekap belum tersedia')
         if (!active) return
@@ -200,7 +212,8 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
       } catch (error) {
         if (active) {
           setRefreshError(true)
-          setBackendMissing(error instanceof Error && error.message.includes('Unknown action'))
+          const missing = error instanceof Error && error.message.includes('Unknown action')
+          if (missing) { fallbackMode.current = true; setBackendMissing(true) }
         }
       } finally {
         inFlight = false
@@ -246,7 +259,7 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
           <button type="button" className="monitoring-button icon" title="Perbarui klasemen" aria-label="Perbarui klasemen" disabled={refreshing}
             onClick={() => refreshNow.current()}><RefreshCw size={18} aria-hidden="true" /></button>
         </div>
-        {backendMissing ? <p role="status">Matriks memerlukan deployment Apps Script terbaru. Jangan menetapkan hasil dari data yang belum tersinkron.</p> : refreshError && <p role="status">Sinkronisasi gagal. Data terakhir tetap ditampilkan dan hasil akhir belum dapat dipastikan.</p>}
+        {backendMissing ? <p role="status">Matriks memerlukan deployment Apps Script terbaru. Rekap sementara di bawah belum dapat membedakan identitas juri. Setelah deployment, muat ulang halaman.</p> : refreshError && <p role="status">Sinkronisasi gagal. Data terakhir tetap ditampilkan dan hasil akhir belum dapat dipastikan.</p>}
         {isReady && <div className="judge-recap-progress">
           <div><small>Keseluruhan</small><strong>{totalSaved} / {expected}</strong><progress value={Math.min(totalSaved, expected)} max={expected || 1} /></div>
           <div><small>Challenge terpilih</small><strong>{matrix.saved} / {teams.length * 4}</strong></div>
@@ -271,7 +284,11 @@ function JudgeAdmin({ teams }: { teams: Team[] }) {
             </table>
           </div>
           <p className="muted">Tanda centang berarti nilai tersimpan. Tanda – berarti belum dinilai atau belum valid. Rata-rata sementara dihitung dari nilai yang telah masuk. Data diperbarui otomatis setiap 5 detik saat tab aktif, sesuai respons server.</p>
-        </> : <p className="muted">Menunggu rekap resmi dari server.</p>}
+        </> : backendMissing ? <div className="judge-recap-table">
+          <table><thead><tr><th scope="col">Tim</th><th scope="col">Total sementara</th><th scope="col">Lembar masuk</th></tr></thead>
+          <tbody>{fallbackRows.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{row.count ? numberFormat.format(row.score) : '–'}</td><td>{row.count}</td></tr>)}</tbody></table>
+          <p className="muted">Peringkat akhir tidak tersedia sampai identitas empat juri dapat diverifikasi.</p>
+        </div> : <p className="muted">Menunggu rekap resmi dari server.</p>}
       </section>
       <form className="panel judge-form" onSubmit={(event) => { void provision(event) }}>
         <h3>Siapkan Akun Juri</h3>

@@ -453,3 +453,17 @@ test('approved university viewer stays campus-scoped and Kemenkeu viewer cannot 
     assert.equal(b.tables.ChallengeScores.length, 0)
   }
 })
+
+test('lightweight jury recap is admin-only and identifies scores from active judges', () => {
+  const b = backend()
+  b.tables.AppUsers.push({id:'j1',email:'judge@gmail.com',name:'Judge',role:'juri',status:'active'})
+  const ballot = {id:'s1',team_id:'byp26-t1',category:'digital',score:80,criteria_json:'[80,80,80,80]',judge_email:'judge@gmail.com'}
+  b.tables.ChallengeScores.push(ballot,{...ballot,id:'s2',judge_email:'old@example.test'})
+  assert.throws(() => b.context.getJudgeRecap_({session_token:'token'}),{code:'FORBIDDEN'})
+  b.tables.AppUsers[0].role='admin_panitia'
+  const result=b.context.getJudgeRecap_({session_token:'token'})
+  assert.equal(result.judgeRecapReady,true)
+  assert.equal(result.judges.length,1)
+  assert.equal(result.scores.length,1)
+  assert.equal(result.scores[0].judgeEmail,'judge@gmail.com')
+})
