@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, ClipboardCheck, ExternalLink, RefreshCw, UserPlus } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
 import { postAction } from '@/services/monitoring-api'
-import { buildJudgeStandings } from './judge-standings'
+import { buildJudgeMatrix, type RecapJudge } from './judge-standings'
 import './JudgeScoring.css'
 
 const common = [
@@ -25,7 +25,7 @@ export const judgeChallenges = [
 type Challenge = (typeof judgeChallenges)[number]
 type Team = { id: string; name: string; campus: string }
 type Work = { id: string; teamId: string; title: string; type: string; driveLink?: string }
-export type Score = { id: string; teamId: string; category: string; score: number; note: string; criteria: number[] }
+export type Score = { id: string; teamId: string; category: string; score: number; note: string; criteria: number[]; judgeEmail?: string }
 
 function validLink(value?: string) {
   try {
@@ -59,7 +59,7 @@ export default function JudgeScoring({ role, teams, scores, outputs, onSave, sim
   }
 
   if (role === 'admin' && simulationId) return null
-  if (role === 'admin') return <JudgeAdmin teams={teams} scores={ballots} />
+  if (role === 'admin') return <JudgeAdmin teams={teams} />
   if (role !== 'juri') return null
   if (!team) return <p className="empty-state">Belum ada tim BYP 2026 yang tersedia untuk dinilai.</p>
 
@@ -162,18 +162,23 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
   )
 }
 
-function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
+function JudgeAdmin({ teams }: { teams: Team[] }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [category, setCategory] = useState(judgeChallenges[0].id)
-  const [liveScores, setLiveScores] = useState<Score[] | null>(null)
+  const [liveScores, setLiveScores] = useState<Score[]>([])
+  const [judges, setJudges] = useState<RecapJudge[] | null>(null)
+  const [backendMissing, setBackendMissing] = useState(false)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState(false)
   const refreshNow = useRef<() => void>(() => {})
-  const standings = buildJudgeStandings(teams, liveScores ?? scores, category)
+  const matrix = buildJudgeMatrix(teams, judges ?? [], liveScores, category)
+  const totalSaved = judgeChallenges.reduce((sum, item) => sum + buildJudgeMatrix(teams, judges ?? [], liveScores, item.id).saved, 0)
+  const expected = teams.length * 4 * judgeChallenges.length
+  const isReady = judges !== null
 
   useEffect(() => {
     let active = true
@@ -184,14 +189,19 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
       inFlight = true
       setRefreshing(true)
       try {
-        const result = await postAction('getData', { session_token: token })
-        if (result.judgeScoringReady !== true || !Array.isArray(result.scores)) throw new Error('Rekap belum tersedia')
+        const result = await postAction('getJudgeRecap', { session_token: token })
+        if (result.judgeRecapReady !== true || !Array.isArray(result.scores) || !Array.isArray(result.judges)) throw new Error('Rekap belum tersedia')
         if (!active) return
         setLiveScores(result.scores as Score[])
+        setJudges(result.judges as RecapJudge[])
+        setBackendMissing(false)
         setLastRefresh(new Date())
         setRefreshError(false)
-      } catch {
-        if (active) setRefreshError(true)
+      } catch (error) {
+        if (active) {
+          setRefreshError(true)
+          setBackendMissing(error instanceof Error && error.message.includes('Unknown action'))
+        }
       } finally {
         inFlight = false
         if (active) setRefreshing(false)
@@ -220,6 +230,7 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
       setNotice(email + ' sudah aktif sebagai juri.')
       setName('')
       setEmail('')
+      refreshNow.current()
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Akun belum tersimpan.') }
     finally { setBusy(false) }
   }
@@ -229,27 +240,38 @@ function JudgeAdmin({ teams, scores }: { teams: Team[]; scores: Score[] }) {
       <section className="panel judge-recap">
         <div className="judge-recap-heading">
           <div>
-            <h3>Klasemen Sementara</h3>
+            <h3>Monitoring &amp; Hasil Penilaian</h3>
             <p className="muted">{lastRefresh ? `Diperbarui ${refreshTime.format(lastRefresh)} WIB` : 'Menunggu pembaruan pertama'}</p>
           </div>
           <button type="button" className="monitoring-button icon" title="Perbarui klasemen" aria-label="Perbarui klasemen" disabled={refreshing}
             onClick={() => refreshNow.current()}><RefreshCw size={18} aria-hidden="true" /></button>
         </div>
-        {refreshError && <p role="status">Sinkronisasi gagal. Nilai terakhir tetap ditampilkan.</p>}
+        {backendMissing ? <p role="status">Matriks memerlukan deployment Apps Script terbaru. Jangan menetapkan hasil dari data yang belum tersinkron.</p> : refreshError && <p role="status">Sinkronisasi gagal. Data terakhir tetap ditampilkan dan hasil akhir belum dapat dipastikan.</p>}
+        {isReady && <div className="judge-recap-progress">
+          <div><small>Keseluruhan</small><strong>{totalSaved} / {expected}</strong><progress value={Math.min(totalSaved, expected)} max={expected || 1} /></div>
+          <div><small>Challenge terpilih</small><strong>{matrix.saved} / {teams.length * 4}</strong></div>
+          <div><small>Juri aktif</small><strong>{matrix.judges.length} / 4</strong></div>
+        </div>}
+        {isReady && matrix.judges.length !== 4 && <p role="status">Jumlah akun juri aktif bukan empat. Periksa akun sebelum menetapkan hasil.</p>}
+        {matrix.conflicts > 0 && <p role="status">Terdapat {matrix.conflicts} penilaian ganda. Periksa database sebelum menetapkan hasil.</p>}
         <div className="judge-choices" role="group" aria-label="Kategori klasemen">
           {judgeChallenges.map((item) => <button key={item.id} type="button" className={item.id === category ? 'monitoring-button primary' : 'monitoring-button'}
             aria-pressed={item.id === category} onClick={() => setCategory(item.id)}>{item.label}</button>)}
         </div>
-        <div className="judge-recap-table">
-          <table>
-            <thead><tr><th scope="col">Peringkat</th><th scope="col">Tim</th><th scope="col">Total skor</th><th scope="col">Juri menilai</th></tr></thead>
-            <tbody>{standings.map((row) => (
-              <tr key={row.id}><td>{row.rank ?? '–'}</td><th scope="row">{row.name}</th>
-                <td>{row.count ? <strong>{numberFormat.format(row.score)}</strong> : 'Belum dinilai'}</td><td>{row.count}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        <p className="muted">Urutan berdasarkan akumulasi skor berbobot per challenge. Pastikan empat juri sudah menilai setiap tim sebelum menetapkan hasil akhir.</p>
+        {isReady ? <>
+          <p className="muted">{matrix.complete && !refreshError ? 'Seluruh nilai challenge ini lengkap. Peringkat dihitung dari akumulasi skor berbobot empat juri.' : 'Progres sementara. Peringkat akhir muncul setelah seluruh tim dinilai empat juri dan data tersinkron.'}</p>
+          <div className="judge-recap-table judge-matrix">
+            <table>
+              <thead><tr><th scope="col">Peringkat</th><th scope="col">Tim</th>{matrix.judges.map(j => <th scope="col" key={j.email} title={j.email}>{j.name}</th>)}<th scope="col">Total / 400</th><th scope="col">Rata-rata</th><th scope="col">Progres</th></tr></thead>
+              <tbody>{matrix.rows.map(row => <tr key={row.id}>
+                <td>{matrix.complete && !refreshError ? row.rank : '–'}</td><th scope="row">{row.name}</th>
+                {row.cells.map(cell => <td key={cell.email} className={cell.conflict ? 'judge-cell-conflict' : cell.score !== null ? 'judge-cell-done' : 'judge-cell-pending'}>{cell.conflict ? 'Ganda' : cell.score !== null ? <><Check size={14} aria-label="Sudah menilai" /> {numberFormat.format(cell.score)}</> : <span aria-label="Belum menilai">–</span>}</td>)}
+                <td>{row.count ? numberFormat.format(row.score) : '–'}</td><td>{row.count ? numberFormat.format(row.score/row.count) : '–'}</td><td>{row.count}/4</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className="muted">Tanda centang berarti nilai tersimpan. Tanda – berarti belum dinilai atau belum valid. Rata-rata sementara dihitung dari nilai yang telah masuk. Data diperbarui otomatis setiap 5 detik saat tab aktif, sesuai respons server.</p>
+        </> : <p className="muted">Menunggu rekap resmi dari server.</p>}
       </section>
       <form className="panel judge-form" onSubmit={(event) => { void provision(event) }}>
         <h3>Siapkan Akun Juri</h3>

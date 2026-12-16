@@ -237,12 +237,13 @@ function handleRequest_(e, method) {
     if (!action && method === 'POST') return json_(submitKurasi_(payload));
     if (!action && method === 'GET') return json_({ ok: true, service: 'Babel Youthpreneur Google Backend', modules: ['kurasi', 'monitoring'], time: now_() });
 
-    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), weeklyRevisionCloseAt: new Date(REVISION_DEADLINE_2026).toISOString(), judgeScoringReady: true, judgeScoringSchema: 'two-challenges-v2', judgeCategories: Object.keys(JUDGE_WEIGHTS_2026) });
+    if (action === 'test') return json_({ ok: true, service: 'Babel Youthpreneur Monitoring Google Backend', time: now_(), weeklyReportsCloseAt: new Date(FINAL_DEADLINE_2026).toISOString(), weeklyRevisionCloseAt: new Date(REVISION_DEADLINE_2026).toISOString(), judgeScoringReady: true, judgeScoringSchema: 'two-challenges-v2', judgeRecapReady: true, judgeCategories: Object.keys(JUDGE_WEIGHTS_2026) });
     if (action === 'getRegistrationOptions' && method === 'GET') return json_(getRegistrationOptions_());
     if (action !== 'test' && method !== 'POST') return json_({ ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Gunakan POST untuk tindakan ini.' });
     if (action === 'submitKurasi') return json_(submitKurasi_(payload));
     if (action === 'bootstrap') return json_({ ok: false, error: 'Bootstrap hanya boleh dijalankan dari editor Apps Script oleh administrator.' });
     if (action === 'getData') return json_(getData_(payload));
+    if (action === 'getJudgeRecap') return json_(getJudgeRecap_(payload));
     if (action === 'getApprovalQueue') return json_(getApprovalQueue_(payload));
     if (action === 'approveAccount') return json_(approveAccount_(payload));
     if (action === 'saveModule') return json_(saveModule_(payload));
@@ -993,6 +994,21 @@ function judgeIdentity_(value) {
 
 function scoreForClient_(row) {
   return { id: row.id, teamId: row.team_id, category: row.category, score: Number(row.score), note: row.note || '', criteria: parseJson_(row.criteria_json, []) };
+}
+
+// Admin-only lightweight recap; does not expose other judges' scores to participants.
+function getJudgeRecap_(payload) {
+  const profile = requireProfile_(payload);
+  if (!isAdminRole_(profile.role)) throw apiError_('FORBIDDEN', 'Rekap juri hanya untuk panitia.');
+  const ss = getSpreadsheet_();
+  const judges = readObjects_(ss.getSheetByName(SHEETS.appUsers))
+    .filter((row) => String(row.role).toLowerCase() === 'juri' && String(row.status).toLowerCase() === 'active')
+    .map((row) => ({ email: judgeIdentity_(row.email), name: String(row.name || row.email) }));
+  const emails = new Set(judges.map((judge) => judge.email));
+  const scores = readObjects_(ss.getSheetByName(SHEETS.challengeScores))
+    .filter((row) => String(row.team_id).startsWith('byp26-') && Object.hasOwn(JUDGE_WEIGHTS_2026, String(row.category)) && emails.has(judgeIdentity_(row.judge_email)))
+    .map((row) => ({ ...scoreForClient_(row), judgeEmail: judgeIdentity_(row.judge_email) }));
+  return { ok: true, judgeRecapReady: true, judges: judges, scores: scores, updatedAt: now_() };
 }
 
 function provisionJudge_(payload) {

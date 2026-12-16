@@ -111,3 +111,15 @@
   .judge-simulation .simulation-controls { padding: 12px; }
   .judge-simulation .simulation-actions > * { flex: 1 1 100%; }
 }
+
+.judge-recap-progress { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.judge-recap-progress > div { display:grid; gap:5px; border:1px solid #dce3ee; border-radius:8px; padding:12px; background:#f8fafc; min-width:0; }
+.judge-recap-progress strong { font-size:1.3rem; color:#0f766e; }
+.judge-recap-progress progress { width:100%; accent-color:#0f766e; }
+.judge-matrix table { min-width:930px; }
+.judge-matrix th:not(:nth-child(2)), .judge-matrix td { text-align:center; }
+.judge-cell-done { color:#0f766e; font-weight:700; white-space:nowrap; }
+.judge-cell-done svg { display:inline-block; vertical-align:middle; }
+.judge-cell-pending { color:#64748b; }
+.judge-cell-conflict { color:#b45309; font-weight:700; }
+@media(max-width:600px){.judge-recap-progress{grid-template-columns:1fr;}}

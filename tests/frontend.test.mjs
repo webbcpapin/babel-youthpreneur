@@ -239,3 +239,20 @@ test('login offers all six registration routes without needing an authenticated 
     assert.ok(markup.includes(`Daftar ${profile.label}`))
   }
 })
+
+test('official jury matrix gates rank until four active judges complete all teams and flags duplicates', () => {
+  const { buildJudgeMatrix } = loadTs('monitoring/judge-standings.ts')
+  const judges = [1,2,3,4].map(i => ({email: 'j'+i, name: 'J'+i}))
+  const teams = [{id:'a',name:'A'},{id:'b',name:'B'}]
+  const ballots = teams.flatMap(t => judges.map(j => ({id:t.id+j.email,teamId:t.id,category:'digital',judgeEmail:j.email,score:t.id==='a'?90:80,criteria:Array(4).fill(t.id==='a'?90:80)})))
+  assert.equal(buildJudgeMatrix(teams,judges,ballots.slice(1),'digital').complete,false)
+  const result=buildJudgeMatrix(teams,judges,ballots,'digital')
+  assert.equal(result.complete,true)
+  assert.equal(result.saved,8)
+  assert.equal(result.rows[0].rank,1)
+  assert.equal(result.rows[0].score,360)
+  const duplicate=buildJudgeMatrix(teams,judges,[...ballots, {...ballots[0],id:'duplicate'}],'digital')
+  assert.equal(duplicate.conflicts,1)
+  assert.equal(duplicate.complete,false)
+  assert.equal(duplicate.saved,7)
+})
