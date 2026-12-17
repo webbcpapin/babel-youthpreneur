@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, ClipboardCheck, ExternalLink, RefreshCw, UserPlus } from 'lucide-react'
 import { readStoredSession } from '@/auth/session-storage'
-import { postAction } from '@/services/monitoring-api'
+import { ApiError, postAction } from '@/services/monitoring-api'
 import { buildJudgeMatrix, buildJudgeStandings, type RecapJudge } from './judge-standings'
 import './JudgeScoring.css'
 
@@ -122,8 +122,37 @@ function JudgeForm({ teamId, challenge, existing, simulationId, busy, setBusy, n
     setBusy(true)
     setNotice('')
     try {
-      const result = await postAction('saveJudgeScore', { session_token: token, team_id: teamId, category: challenge.id, criteria_json: JSON.stringify(criteria), note })
-      const row = result.row as Score | undefined
+      const payload = { session_token: token, team_id: teamId, category: challenge.id, criteria_json: JSON.stringify(criteria), note }
+      const retryable = (error: unknown) => error instanceof TypeError || (error instanceof ApiError && ['TIMEOUT', 'BUSY'].includes(error.code ?? ''))
+      let row: Score | undefined
+      try {
+        row = (await postAction('saveJudgeScore', payload)).row as Score | undefined
+      } catch (firstError) {
+        if (!retryable(firstError) || readStoredSession()?.token !== token) throw firstError
+        // The backend upserts by authenticated judge, team and challenge under a lock.
+        // Retry only the same ballot, once, and only in the same authenticated session.
+        setNotice('Koneksi terganggu. Mencoba menyimpan kembali nilai yang sama...')
+        await new Promise<void>(resolve => window.setTimeout(resolve, 1200))
+        if (readStoredSession()?.token !== token) throw new Error('Sesi berubah. Catat nilai sebelum masuk kembali.')
+        try {
+          row = (await postAction('saveJudgeScore', payload)).row as Score | undefined
+        } catch (secondError) {
+          if (!retryable(secondError) || readStoredSession()?.token !== token) throw secondError
+          // A failed HTTP response does not prove the server failed to save.
+          // getData exposes only the current judge's own ballots for a jury account.
+          setNotice('Memeriksa apakah nilai sudah tercatat di server...')
+          try {
+            const checked = await postAction('getData', { session_token: token })
+            const matches = Array.isArray(checked.scores) ? (checked.scores as Score[]).filter(item =>
+              item.teamId === teamId && item.category === challenge.id &&
+              Array.isArray(item.criteria) && item.criteria.length === criteria.length &&
+              item.criteria.every((value, index) => value === criteria[index]) &&
+              (item.note ?? '').trim() === note.trim()) : []
+            if (matches.length === 1) row = matches[0]
+          } catch { /* Preserve the entered values if verification also fails. */ }
+          if (!row) throw new Error('Koneksi gagal. Nilai masih ada di formulir, tetapi status server belum terkonfirmasi. Jangan refresh atau pindah tim sebelum mencatat nilai. Tekan Simpan Penilaian lagi saat koneksi pulih, atau gunakan lembar offline.')
+        }
+      }
       if (!row?.id || row.teamId !== teamId || row.category !== challenge.id || !Array.isArray(row.criteria)) throw new Error('Server belum mengonfirmasi lembar nilai. Hubungi panitia.')
       onSave(row)
       setNotice('Nilai tersimpan.')
