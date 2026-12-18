@@ -29,7 +29,7 @@ const coverage = [
 
 export function Results2026Preview() {
   return <section className="home26-section byp-results-preview" id="hasil-2026"><div className="home26-inner byp-preview-grid">
-    <img src="/images/byp-2026-grand-final.webp" alt="Backdrop Grand Final Babel Youthpreneur 2026" loading="lazy" />
+    <img src="/images/byp-2026-grand-final.jpg" alt="Backdrop Grand Final Babel Youthpreneur 2026" loading="lazy" />
     <div><p className="home26-kicker">Grand Final • 17 Desember 2026</p><h2>Selamat kepada para pemenang!</h2><p>Sepuluh tim telah menuntaskan Final Showcase. The Sandau bersama SBA Cual Bangka meraih juara pertama di kedua kategori.</p>
       <div className="home26-actions"><Link to="/hasil-2026">Lihat hasil & dokumentasi</Link><Link to="/monitoring">Nilai & sertifikat saya</Link></div>
     </div>
@@ -39,7 +39,7 @@ export function Results2026Preview() {
 export default function BYPResults2026() {
   return <div className="home26 byp-results"><Navigation/><main>
     <section className="byp-results-hero"><div className="home26-inner">
-      <img src="/images/byp-2026-grand-final.webp" alt="Grand Final Babel Youthpreneur 2026" />
+      <img src="/images/byp-2026-grand-final.jpg" alt="Grand Final Babel Youthpreneur 2026" />
       <p className="home26-kicker">Final Showcase • 17 Desember 2026</p>
       <h1>Hasil Akhir Babel Youthpreneur 2026</h1>
       <p>Kolaborasi 10 UMKM, 10 tim, 30 mahasiswa, dan 5 perguruan tinggi. Apresiasi kepada seluruh peserta dan mitra yang telah menyelesaikan program pendampingan.</p>
