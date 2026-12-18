@@ -5,6 +5,7 @@ const navLinks = [
   { label: 'Beranda', href: '/' },
   { label: 'Kegiatan 2025', href: '/kegiatan-2025' },
   { label: 'Program 2026', href: '/#program' },
+  { label: 'Hasil 2026', href: '/hasil-2026' },
   { label: 'Masuk / Daftar', href: '/login' },
   { label: 'Kurasi UMKM', href: './kurasi/', external: true },
   { label: 'Dokumentasi', href: '/dokumentasi' },
@@ -72,7 +73,7 @@ export default function Navigation() {
           </button>
 
           {/* Desktop links */}
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden xl:flex items-center gap-5">
             {navLinks.map((link) => {
               const isActive = !link.external && location.pathname === link.href
               return (
@@ -92,7 +93,7 @@ export default function Navigation() {
 
           {/* Mobile hamburger */}
           <button
-            className="md:hidden flex flex-col gap-1.5 p-2"
+            className="xl:hidden flex flex-col gap-1.5 p-2"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Menu"
           >

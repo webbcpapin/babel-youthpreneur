@@ -303,11 +303,11 @@ test('UMKM cannot approve another pairing and approval resets after changed evid
   assert.equal(edited.row.umkmApproved, false)
 })
 
-test('deadline blocks late submission but permits draft', () => {
+test('deadline blocks late submission and new drafts outside the revision window', () => {
   const b = asStudent(backend())
   b.context.isPastFinalDeadline_ = () => b.deadlineReached(Date.parse('2026-12-15T00:00:00+07:00'))
   assert.throws(() => b.context.submitWeeklyReport_(report), { code: 'DEADLINE_PASSED' })
-  assert.equal(b.context.submitWeeklyReport_({ ...report, mode: 'draft' }).row.status, 'draft')
+  assert.throws(() => b.context.submitWeeklyReport_({ ...report, mode: 'draft' }), { code: 'DEADLINE_PASSED' })
 })
 
 test('weekly-report submissions still succeed on the new final date in WIB', () => {

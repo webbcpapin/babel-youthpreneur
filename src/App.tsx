@@ -9,6 +9,7 @@ import JudgeSimulation from './monitoring/JudgeSimulation'
 import DokumentasiPage from './pages/DokumentasiPage'
 import EvaluasiPage from './pages/EvaluasiPage'
 import HomePage from './pages/HomePage'
+import BYPResults2026 from './pages/BYPResults2026'
 import Kegiatan2025Page from './pages/Kegiatan2025Page'
 import RegisterMahasiswaPage from './pages/RegisterMahasiswaPage'
 import RegisterUmkmPage from './pages/RegisterUmkmPage'
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/hasil-2026" element={<BYPResults2026 />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/uji-juri" element={<JudgeSimulation />} />
       <Route path="/register/mahasiswa" element={<RegisterMahasiswaPage />} />

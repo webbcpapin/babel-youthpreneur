@@ -69,8 +69,9 @@ export default function DokumentasiPage() {
           <p className="font-body text-xs font-semibold uppercase tracking-[0.18em] mb-4" style={{ color: '#c9a87c' }}>GALERI &amp; DOKUMENTASI</p>
           <h1 className="font-display font-normal tracking-[-0.025em]" style={{ color: '#f5f2ed', fontSize: 'clamp(40px, 5vw, 72px)', lineHeight: 1.1 }}>Dokumentasi Kegiatan</h1>
           <p className="font-body font-light mx-auto mt-5" style={{ color: 'rgba(245,242,237,0.6)', fontSize: 18, maxWidth: 600, lineHeight: 1.7 }}>
-            Dokumentasi resmi dari folder kegiatan Babel Youthpreneur 2025, ditata per agenda agar alur program lebih mudah diikuti.
+            Galeri Babel Youthpreneur 2025. Lihat juga rekaman, hasil dan publikasi Grand Final Babel Youthpreneur 2026.
           </p>
+          <a href="#/hasil-2026" className="inline-block mt-6 px-5 py-3 rounded font-semibold" style={{background: "#f0c650", color:"#142c49"}}>Dokumentasi & hasil 2026</a>
         </div>
       </section>
 

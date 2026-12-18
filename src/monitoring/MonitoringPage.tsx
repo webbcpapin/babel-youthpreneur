@@ -22,6 +22,7 @@ import { getTeamPhoto } from '@/lib/team-photos'
 import { postAction } from '@/services/monitoring-api'
 import { prepareSubmission, saveSubmission, type SubmissionAttempt } from './submission'
 import AiToolkit from './AiToolkit'
+import ParticipantArchive from './ParticipantArchive'
 import JudgeScoring, { type Score } from './JudgeScoring'
 import WeeklyReports2026, { stateOf, weeklyCompletion, type WeeklyReport } from './WeeklyReports2026'
 import { WeeklyVisitSchedule, type WeeklyVisit } from './WeeklyVisits2026'
@@ -29,7 +30,7 @@ import { activationDate, finalDeadlineLabel, reportingPeriods, reportIsOpen } fr
 import './MonitoringPage.css'
 
 type Role = 'admin' | 'dosen' | 'mahasiswa' | 'umkm' | 'juri' | 'viewer'
-type View = 'dashboard' | 'learning' | 'weekly' | 'outputs' | 'challenge' | 'pendamping' | 'approvals' | 'reports'
+type View = 'dashboard' | 'learning' | 'weekly' | 'outputs' | 'challenge' | 'pendamping' | 'approvals' | 'reports' | 'archive'
 type TeamStatus = 'aman' | 'perlu_perhatian' | 'kritis'
 type OutputStatus = 'draft' | 'submitted' | 'revision' | 'approved'
 
@@ -105,6 +106,7 @@ const emptyMonitoringData: MonitoringData = { teams: [], learningModules: [], vi
 
 const navItems: Array<{ key: View; label: string; icon: typeof Gauge }> = [
   { key: 'dashboard', label: 'Dashboard', icon: Gauge },
+  { key: 'archive', label: 'Hasil & Sertifikat', icon: Medal },
   { key: 'learning', label: 'Course', icon: BookOpen },
   { key: 'weekly', label: 'Laporan', icon: ClipboardCheck },
   { key: 'outputs', label: 'Output', icon: UploadCloud },
@@ -224,6 +226,7 @@ function MonitoringPage() {
 
   if (!profile) return null
   const isJudge = profile.role === 'juri'
+  const canReadArchive = ['mahasiswa', 'umkm', 'dosen'].includes(profile.role)
 
   return (
     <div className={`monitoring-shell${isJudge ? " judge-shell" : ""}`}>
@@ -243,7 +246,7 @@ function MonitoringPage() {
           </div>
 
           <nav className="monitoring-nav" aria-label="Navigasi monitoring">
-            {navItems.filter((item) => isJudge ? ['challenge', 'weekly'].includes(item.key) : (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
+            {navItems.filter((item) => isJudge ? ['challenge', 'weekly'].includes(item.key) : (item.key !== 'archive' || canReadArchive) && (item.key !== 'pendamping' || profile.role === 'admin' || profile.role === 'dosen') && (!['approvals', 'challenge'].includes(item.key) || profile.role === 'admin')).map((item) => {
               const Icon = item.icon
               return (
                 <button className={`nav-button${view === item.key ? ' active' : ''}${item.key === 'challenge' ? ' judge-nav-button' : ''}`} key={item.key} aria-current={view === item.key ? 'page' : undefined} onClick={() => { setView(item.key); setMobileNavOpen(false) }}>
@@ -286,10 +289,12 @@ function MonitoringPage() {
             </div>
           </header>
 
-          <BackendNotice status={backendStatus} />
+          <BackendNotice status={backendStatus} showSheet={profile.role === 'admin'} />
           {backendStatus.mode === 'google' && data.teams.length === 0 && <div className="backend-notice local"><strong>Roster 2026 belum dimuat</strong><span>Admin perlu menjalankan setup2026Roster dari editor Apps Script dan menetapkan tim pada akun peserta. Data 2025 tidak ditampilkan di dashboard ini.</span></div>}
           {backendStatus.mode === 'error' && <button className="monitoring-button" onClick={() => { setBackendStatus((current) => ({ ...current, mode: 'loading', message: 'Memuat ulang data monitoring...' })); setLoadAttempt((value) => value + 1) }}>Coba muat ulang data</button>}
 
+          {view === 'dashboard' && <div className="panel byp-private"><h2>Grand Final BYP 2026 telah selesai</h2><p>Hasil resmi, dokumentasi, dan liputan media tersedia di website. {canReadArchive ? 'Nilai tim dan sertifikat dapat diakses melalui menu Hasil & Sertifikat.' : profile.role === 'admin' ? 'Panitia dapat meninjau rekap penilaian melalui menu Penilaian Juri.' : 'Pengumuman resmi tersedia untuk publik.'}</p><div className="flex flex-wrap gap-2">{canReadArchive && <button className="monitoring-button primary" onClick={() => setView('archive')}>Hasil & Sertifikat</button>}<a className="monitoring-button" href="#/hasil-2026">Lihat hasil resmi</a></div></div>}
+          {view === 'archive' && canReadArchive && <ParticipantArchive />}
           {view === 'dashboard' && <Dashboard profile={profile} teams={scopedTeams} reports={data.reports} outputs={data.outputs} visits={data.visits} activations={data.activations} />}
           {view === 'learning' && <LearningCenter profile={profile} modules={data.learningModules} setData={setData} />}
           {view === 'weekly' && <WeeklyReports2026 profile={profile} teams={scopedTeams} reports={data.reports} visits={data.visits} onVisit={(visit) => {
@@ -314,12 +319,12 @@ function MonitoringPage() {
   )
 }
 
-function BackendNotice({ status }: { status: BackendStatus }) {
+function BackendNotice({ status, showSheet }: { status: BackendStatus; showSheet: boolean }) {
   return (
     <div className={status.mode === 'google' ? 'backend-notice connected' : 'backend-notice local'}>
       <strong>{status.mode === 'google' ? 'Data terhubung' : status.mode === 'loading' ? 'Memuat data' : 'Data belum dapat dimuat'}</strong>
       <span>{status.message}</span>
-      {status.sheetId && <a href={`https://docs.google.com/spreadsheets/d/${status.sheetId}/edit`} target="_blank" rel="noreferrer">Buka Google Sheet</a>}
+      {showSheet && status.sheetId && <a href={`https://docs.google.com/spreadsheets/d/${status.sheetId}/edit`} target="_blank" rel="noreferrer">Buka Google Sheet</a>}
     </div>
   )
 }
@@ -816,6 +821,7 @@ function TeamList({ teams: visibleTeams }: { teams: Team[] }) {
 function pageTitle(view: View) {
   const titles: Record<View, string> = {
     dashboard: 'Visual Monitoring',
+    archive: 'Hasil & Sertifikat',
     learning: 'Course Pelatihan',
     weekly: 'Laporan Mingguan',
     outputs: 'Output UMKM',
