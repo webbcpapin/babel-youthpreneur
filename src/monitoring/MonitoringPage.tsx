@@ -430,6 +430,22 @@ function Dashboard({ profile, teams: visibleTeams, reports: activeReports, outpu
 function LearningCenter({ profile, modules, setData }: { profile: Profile; modules: LearningModule[]; setData: Dispatch<SetStateAction<MonitoringData>> }) {
   return (
     <div className="content-grid">
+      <section className="hero-strip">
+        <div>
+          <p className="eyebrow">Materi Grand Final • 17 Desember 2026</p>
+          <h2>Perjalanan Membangun dan Mengembangkan Usaha Ishadi Cual</h2>
+          <p>Narasumber: Hj. Isnawaty Hadi (Ishadi Cual).</p>
+        </div>
+        <GraduationCap size={96} color="#0f766e" />
+      </section>
+      <section className="learning-grid" aria-label="Materi Grand Final">
+        <article className="learning-card">
+          <div className="module-head"><BookOpen size={28} /><div><h3>Studi kasus pengembangan UMKM wastra</h3><p>Materi narasumber • 22 halaman</p></div></div>
+          <p className="muted">Pelestarian kain cual, perjalanan dan branding usaha, inovasi produk, pemasaran digital, kolaborasi dengan pemangku kepentingan, serta pesan untuk generasi muda.</p>
+          <a className="monitoring-button primary" href="/files/BYP_2026_Materi_Ishadi_Cual.pdf" target="_blank" rel="noopener noreferrer">Buka Materi PDF</a>
+          <a className="monitoring-button" href="/files/BYP_2026_Materi_Ishadi_Cual.pdf" download>Unduh PDF</a>
+        </article>
+      </section>
       <AiToolkit />
       <section className="hero-strip">
         <div>

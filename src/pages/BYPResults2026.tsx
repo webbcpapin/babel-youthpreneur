@@ -57,7 +57,6 @@ export default function BYPResults2026() {
     <section className="home26-section home26-soft"><div className="home26-inner"><p className="home26-kicker">Cerita program</p><h2>Dari pembelajaran ke implementasi UMKM</h2>
       <p>Sejak pelatihan 18 November hingga Final Showcase 17 Desember 2026 di Aula Kanwil DJPb Bangka Belitung, mahasiswa mendampingi UMKM dalam strategi pemasaran digital, katalog produk, serta inovasi usaha. Program ini merupakan kolaborasi Kemenkeu Satu Babel, perguruan tinggi, pelaku usaha, dan mitra media.</p>
       <p>Empat dewan juri, Isnawaty Hadi (Ishadi Cual), Yang Finalia (Tanahwari), Maria Lucky Ariana (Kanwil DJPb Babel), dan Merlian Dea Gisela (RRI Sungailiat), menilai karya pada dua kategori. Pendampingan diarahkan untuk berlanjut melalui penerapan karya mahasiswa oleh UMKM.</p>
-      <div className="byp-material"><h3>Berbagi pengalaman bersama Ishadi Cual</h3><p>Isnawaty Hadi membagikan perjalanan usaha Ishadi Cual sejak tahun 2000, pelestarian tenun cual, inovasi produk, pemasaran digital, dan kolaborasi dengan generasi muda.</p></div>
     </div></section>
     <section className="home26-section"><div className="home26-inner"><p className="home26-kicker">Dokumentasi 2026</p><h2>Tonton kembali Grand Final</h2>
       <div className="byp-video"><iframe loading="lazy" title="Rekaman Grand Final Babel Youthpreneur 2026" src="https://www.youtube-nocookie.com/embed/B0XYnsca-4Q" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div>
